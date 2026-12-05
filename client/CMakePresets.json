@@ -1,0 +1,277 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "linux-x86-debug",
+      "binaryDir": "${sourceDir}/build/linux-x86-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "MU_PLATFORM_BACKEND": "SDL3",
+        "MU_PLATFORM_ONLY": "OFF"
+      },
+      "generator": "Ninja",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/linux-x86.cmake",
+      "description": "Cliente completo para Linux x86 con SDL3. Requiere PKG_CONFIG_LIBDIR apuntando a las bibliotecas de 32 bits (ver README)."
+    },
+    {
+      "name": "linux-x86-release",
+      "binaryDir": "${sourceDir}/build/linux-x86-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MU_PLATFORM_BACKEND": "SDL3",
+        "MU_PLATFORM_ONLY": "OFF"
+      },
+      "generator": "Ninja",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/linux-x86.cmake",
+      "description": "Cliente completo para Linux x86 con SDL3. Requiere PKG_CONFIG_LIBDIR apuntando a las bibliotecas de 32 bits (ver README)."
+    },
+    {
+      "name": "linux-x64-release",
+      "binaryDir": "${sourceDir}/build/linux-x64-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MU_PLATFORM_BACKEND": "SDL3",
+        "MU_PLATFORM_ONLY": "OFF",
+        "MU_RENDER_WEBGPU": "ON",
+        "VCPKG_MANIFEST_FEATURES": "webgpu",
+        "VCPKG_TARGET_TRIPLET": "x64-linux"
+      },
+      "generator": "Ninja",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "description": "Cliente completo para Linux x64 con SDL3, OpenGL y WebGPU (Dawn estático por vcpkg sobre Vulkan; requiere VCPKG_ROOT)."
+    },
+    {
+      "name": "windows-webgpu-base",
+      "hidden": true,
+      "description": "Windows x64 con WebGPU: Dawn estático por vcpkg (requiere la variable de entorno VCPKG_ROOT).",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "MU_RENDER_WEBGPU": "ON",
+        "VCPKG_MANIFEST_FEATURES": "webgpu",
+        "VCPKG_APPLOCAL_DEPS": "OFF"
+      }
+    },
+    {
+      "name": "windows-sdl3-x86-debug",
+      "binaryDir": "${sourceDir}/build/windows-sdl3-x86-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "MU_PLATFORM_BACKEND": "SDL3"
+      },
+      "architecture": "Win32",
+      "toolset": "v143",
+      "description": "Windows x86 con OpenGL: base histórica sin mantenimiento (los builds publicados son x64)."
+    },
+    {
+      "name": "windows-sdl3-x86-release",
+      "binaryDir": "${sourceDir}/build/windows-sdl3-x86-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MU_PLATFORM_BACKEND": "SDL3"
+      },
+      "architecture": "Win32",
+      "toolset": "v143",
+      "description": "Windows x86 con OpenGL: base histórica sin mantenimiento (los builds publicados son x64)."
+    },
+    {
+      "name": "windows-sdl3-x64-release",
+      "binaryDir": "${sourceDir}/build/windows-sdl3-x64-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MU_PLATFORM_BACKEND": "SDL3",
+        "VCPKG_TARGET_TRIPLET": "x64-windows-mu"
+      },
+      "architecture": "x64",
+      "toolset": "v143",
+      "inherits": "windows-webgpu-base"
+    },
+    {
+      "name": "mingw-x64-release",
+      "description": "Cliente para Windows x64 con MinGW-w64: SDL3 y OpenGL, sin WebGPU (compilación cruzada desde Linux; ver cmake/toolchains/mingw-x64.cmake).",
+      "binaryDir": "${sourceDir}/build/mingw-x64-release",
+      "generator": "Ninja",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/mingw-x64.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MU_PLATFORM_BACKEND": "SDL3"
+      }
+    },
+    {
+      "name": "mingw-x64-webgpu-release",
+      "description": "Cliente para Windows x64 con MinGW-w64: SDL3, OpenGL y WebGPU (Dawn estático por vcpkg, sólo backend Vulkan; requiere VCPKG_ROOT).",
+      "binaryDir": "${sourceDir}/build/mingw-x64-webgpu-release",
+      "generator": "Ninja",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MU_PLATFORM_BACKEND": "SDL3",
+        "MU_RENDER_WEBGPU": "ON",
+        "VCPKG_MANIFEST_FEATURES": "webgpu",
+        "VCPKG_TARGET_TRIPLET": "x64-mingw-mu",
+        "VCPKG_CHAINLOAD_TOOLCHAIN_FILE": "${sourceDir}/cmake/toolchains/mingw-x64.cmake",
+        "VCPKG_APPLOCAL_DEPS": "OFF"
+      }
+    },
+    {
+      "name": "android-arm64-release",
+      "description": "Cliente Android ARM64 (libmain.so) con SDL3. Requiere ANDROID_NDK_HOME apuntando al NDK.",
+      "binaryDir": "${sourceDir}/build/android-arm64-release",
+      "generator": "Ninja",
+      "toolchainFile": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-26",
+        "ANDROID_STL": "c++_static",
+        "MU_PLATFORM_BACKEND": "SDL3"
+      }
+    },
+    {
+      "name": "android-x86_64-release",
+      "description": "Cliente Android x86_64 (libmain.so) para emuladores x86_64 en Windows/Linux. Requiere ANDROID_NDK_HOME.",
+      "binaryDir": "${sourceDir}/build/android-x86_64-release",
+      "generator": "Ninja",
+      "toolchainFile": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ANDROID_ABI": "x86_64",
+        "ANDROID_PLATFORM": "android-26",
+        "ANDROID_STL": "c++_static",
+        "MU_PLATFORM_BACKEND": "SDL3"
+      }
+    },
+    {
+      "name": "android-x86-release",
+      "description": "Cliente Android x86 32-bit (libmain.so) para emuladores Android 7+ 32-bit como NoxPlayer.",
+      "binaryDir": "${sourceDir}/build/android-x86-release",
+      "generator": "Ninja",
+      "toolchainFile": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ANDROID_ABI": "x86",
+        "ANDROID_PLATFORM": "android-24",
+        "ANDROID_STL": "c++_static",
+        "MU_PLATFORM_BACKEND": "SDL3"
+      }
+    },
+    {
+      "name": "android-arm64-webgpu-release",
+      "description": "Cliente Android ARM64 con SDL3 y WebGPU (Dawn sobre Vulkan via vcpkg). Requiere ANDROID_NDK_HOME y VCPKG_ROOT.",
+      "binaryDir": "${sourceDir}/build/android-arm64-webgpu-release",
+      "generator": "Ninja",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-26",
+        "ANDROID_STL": "c++_static",
+        "MU_PLATFORM_BACKEND": "SDL3",
+        "MU_RENDER_WEBGPU": "ON",
+        "VCPKG_MANIFEST_FEATURES": "webgpu",
+        "VCPKG_TARGET_TRIPLET": "arm64-android",
+        "VCPKG_CHAINLOAD_TOOLCHAIN_FILE": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake"
+      }
+    },
+    {
+      "name": "ios-arm64-gles-release",
+      "description": "Cliente iOS ARM64 con SDL3 y OpenGL ES 3.0 (sin vcpkg/Dawn; compila en ~3 min en macOS/Xcode o GitHub Actions).",
+      "binaryDir": "${sourceDir}/build/ios-arm64-gles-release",
+      "generator": "Xcode",
+      "cacheVariables": {
+        "CMAKE_SYSTEM_NAME": "iOS",
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "15.0",
+        "MU_PLATFORM_BACKEND": "SDL3",
+        "MU_RENDER_WEBGPU": "OFF"
+      }
+    },
+    {
+      "name": "ios-arm64-webgpu-release",
+      "description": "Cliente iOS ARM64 con SDL3 y WebGPU (Dawn sobre Metal via vcpkg; requiere macOS + Xcode + VCPKG_ROOT).",
+      "binaryDir": "${sourceDir}/build/ios-arm64-webgpu-release",
+      "generator": "Xcode",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "CMAKE_SYSTEM_NAME": "iOS",
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "15.0",
+        "MU_PLATFORM_BACKEND": "SDL3",
+        "MU_RENDER_WEBGPU": "ON",
+        "VCPKG_MANIFEST_FEATURES": "webgpu",
+        "VCPKG_TARGET_TRIPLET": "arm64-ios"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "linux-x86-debug",
+      "configurePreset": "linux-x86-debug",
+      "configuration": "Debug"
+    },
+    {
+      "name": "linux-x86-release",
+      "configurePreset": "linux-x86-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "linux-x64-release",
+      "configurePreset": "linux-x64-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-sdl3-x86-debug",
+      "configurePreset": "windows-sdl3-x86-debug",
+      "configuration": "Debug"
+    },
+    {
+      "name": "windows-sdl3-x86-release",
+      "configurePreset": "windows-sdl3-x86-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-sdl3-x64-release",
+      "configurePreset": "windows-sdl3-x64-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "mingw-x64-release",
+      "configurePreset": "mingw-x64-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "mingw-x64-webgpu-release",
+      "configurePreset": "mingw-x64-webgpu-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "android-arm64-release",
+      "configurePreset": "android-arm64-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "android-x86_64-release",
+      "configurePreset": "android-x86_64-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "android-x86-release",
+      "configurePreset": "android-x86-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "android-arm64-webgpu-release",
+      "configurePreset": "android-arm64-webgpu-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "ios-arm64-gles-release",
+      "configurePreset": "ios-arm64-gles-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "ios-arm64-webgpu-release",
+      "configurePreset": "ios-arm64-webgpu-release",
+      "configuration": "Release"
+    }
+  ]
+}

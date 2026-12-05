@@ -1,0 +1,42 @@
+// GameGuard_LegacyHealth.cpp — arranque de nProtect (desactivado) y GameGuard_HealthCheck.
+#include "stdafx.h"
+#include "globals.h"
+#include "functions.h"
+#include "structs.h"
+
+extern "C" DWORD GoldenArcherOpenType;   // Golden Archer panel flag (globals.cpp)
+extern void __cdecl operator_delete(void* ptr);
+extern void ClearActionObject(void);
+
+#define ITEM_SPECIAL_SKILL_OPTION             0
+#define ITEM_SPECIAL_LUCK_OPTION              1
+#define ITEM_OPTION_ADD_PHYSI_DAMAGE_CODE     60
+#define ITEM_OPTION_ADD_MAGIC_DAMAGE_CODE     61
+#define ITEM_OPTION_ADD_DEFENSE_RATE_CODE     62
+#define ITEM_OPTION_ADD_DEFENSE_CODE          63
+#define ITEM_OPTION_ADD_EXCELLENT_DAMAGE_CODE 72
+// PreInitNPGameMon @ 0x0053D430 (325 bytes) — PreInitNPGameMon(gameName)
+//
+// Arranca nProtect GameGuard. Singleton: sale si lpParameter ya esta seteado.
+// Aloca el contexto de 0x34C bytes, instala su propio TopLevelExceptionFilter,
+// llama FUN_0053d890 (el init grande, 4130 bytes) y restaura el filtro anterior.
+//
+// FUN_0053d890 lanza DOS procesos de nProtect y es donde se veia el splash:
+//   1. GameGuard.des  — CreateProcess + WaitForSingleObject(INFINITE), espera exit 1877
+//   2. GameMon.des    — CreateProcess(CREATE_SUSPENDED) + ResumeThread
+// El banner lo dibujan ESOS procesos; el cliente no tiene codigo de splash.
+//
+// Desactivada a proposito: los .des son binarios propietarios de nProtect que no
+// estan (ni pueden estar) en el repo, y sin ellos la cadena real aborta el arranque.
+// IDA: sub_53D430 (0x0053D430); Ghidra: FUN_0053d430
+void __cdecl PreInitNPGameMon(unsigned char *gameName) {
+    (void)gameName;
+}
+
+// GameGuard_HealthCheck @ 0x0053EA90 (44 lines) — GameGuard per-tick health check
+// Checks GG process status, heartbeat event, returns error codes.
+// In our build, GameGuard is disabled — return 0x755 (OK/running).
+int __cdecl GameGuard_HealthCheck(void *param) {
+    (void)param;
+    return 0x755; // GG status OK
+}

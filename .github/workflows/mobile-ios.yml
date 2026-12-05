@@ -1,0 +1,109 @@
+name: Mobile iOS Build (IPA)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'client/**'
+      - 'mobile/ios/**'
+      - '.github/workflows/mobile-ios.yml'
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode & CMake versions
+        run: |
+          xcodebuild -version
+          cmake --version
+
+      - name: Build & Package Unsigned iOS IPA (GLES3 / ARM64)
+        run: |
+          set +e
+          chmod +x mobile/ios/build-ipa.sh
+          ./mobile/ios/build-ipa.sh --output mobile/ios/mu97k-ios-unsigned.ipa 2>&1 | tee build.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            grep -nE -A4 "CMake Error|error:|fatal error|BUILD FAILED|ld: |Undefined symbols" build.log | grep -v "^--$" | head -80 > errs.txt
+            [ -s errs.txt ] || tail -60 build.log > errs.txt
+            msg=$(sed -e 's/%/%25/g' -e 's/\r//g' errs.txt | awk '{printf "%s%%0A", $0}')
+            echo "::error title=iOS build errors::${msg}"
+            tailmsg=$(tail -40 build.log | sed -e 's/%/%25/g' -e 's/\r//g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=iOS build log tail::${tailmsg}"
+            exit "$status"
+          fi
+
+      - name: Sign IPA (optional, when Apple Developer / Ad-Hoc secrets are configured)
+        id: sign
+        env:
+          IOS_CERT_P12_BASE64: ${{ secrets.IOS_CERT_P12_BASE64 }}
+          IOS_CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
+          IOS_PROVISION_PROFILE_BASE64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${IOS_CERT_P12_BASE64:-}" || -z "${IOS_PROVISION_PROFILE_BASE64:-}" ]]; then
+            echo "No signing secrets configured; skipping codesign (unsigned IPA will be uploaded)."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          WORK_DIR="$(mktemp -d)"
+          KEYCHAIN_PATH="${WORK_DIR}/signing.keychain-db"
+          KEYCHAIN_PASS="mu97k-ci-temp"
+          P12_PATH="${WORK_DIR}/cert.p12"
+          PROFILE_PATH="${WORK_DIR}/profile.mobileprovision"
+          ENTITLEMENTS_PATH="${WORK_DIR}/entitlements.plist"
+          PROFILE_PLIST="${WORK_DIR}/profile.plist"
+
+          echo "${IOS_CERT_P12_BASE64}" | base64 --decode > "${P12_PATH}"
+          echo "${IOS_PROVISION_PROFILE_BASE64}" | base64 --decode > "${PROFILE_PATH}"
+
+          security create-keychain -p "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+          security set-keychain-settings -lut 21600 "${KEYCHAIN_PATH}"
+          security unlock-keychain -p "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+          security import "${P12_PATH}" -P "${IOS_CERT_PASSWORD}" -A -t cert -f pkcs12 -k "${KEYCHAIN_PATH}"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+          security list-keychain -d user -s "${KEYCHAIN_PATH}" login.keychain-db
+
+          IDENTITY="$(security find-identity -v -p codesigning "${KEYCHAIN_PATH}" | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')"
+          echo "Signing identity: ${IDENTITY}"
+
+          security cms -D -i "${PROFILE_PATH}" > "${PROFILE_PLIST}"
+          /usr/libexec/PlistBuddy -x -c 'Print :Entitlements' "${PROFILE_PLIST}" > "${ENTITLEMENTS_PATH}"
+          APP_ID="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "${PROFILE_PLIST}")"
+          BUNDLE_ID="${APP_ID#*.}"
+          echo "Provisioning profile bundle ID: ${BUNDLE_ID}"
+
+          mkdir -p "${WORK_DIR}/ipa"
+          unzip -q mobile/ios/mu97k-ios-unsigned.ipa -d "${WORK_DIR}/ipa"
+          APP_PATH="${WORK_DIR}/ipa/Payload/Mu97k.app"
+          cp "${PROFILE_PATH}" "${APP_PATH}/embedded.mobileprovision"
+
+          if [[ "${BUNDLE_ID}" != *"*"* && -n "${BUNDLE_ID}" ]]; then
+            /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier ${BUNDLE_ID}" "${APP_PATH}/Info.plist"
+          fi
+
+          codesign --force --sign "${IDENTITY}" --entitlements "${ENTITLEMENTS_PATH}" --timestamp=none "${APP_PATH}"
+          codesign --verify --deep --strict --verbose=2 "${APP_PATH}"
+
+          (cd "${WORK_DIR}/ipa" && zip -qry "${GITHUB_WORKSPACE}/mobile/ios/mu97k-ios-signed.ipa" Payload)
+          ls -lh mobile/ios/mu97k-ios-signed.ipa
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Unsigned IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mu97k-ios-unsigned-ipa
+          path: mobile/ios/mu97k-ios-unsigned.ipa
+          retention-days: 30
+
+      - name: Upload Signed IPA Artifact (1-Tap Safari OTA Ready)
+        if: steps.sign.outputs.signed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mu97k-ios-signed-ipa
+          path: mobile/ios/mu97k-ios-signed.ipa
+          retention-days: 30
