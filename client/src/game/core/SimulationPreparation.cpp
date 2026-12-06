@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include <cmath>
 #include "game/core/RenderDerivedState.h"
 #include "game/core/RenderSnapshots.h"
 #include "game/core/RenderInterpolation.h"
