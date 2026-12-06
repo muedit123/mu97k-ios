@@ -219,8 +219,8 @@ void SceneCharSelect_PrepareLighting()
                 // perpendicular to the CharSelect camera (yaw = -10 deg), facing straight ahead,
                 // spaced to fit comfortably inside the classic Main_earth.ozj clearing.
                 const float offset = (float)(slot - 2);
-                o.Position[0] = 200.0f + offset * 96.0f;
-                o.Position[1] = 45.0f - offset * 17.0f;
+                o.Position[0] = 200.0f + offset * 112.0f;
+                o.Position[1] = 40.0f - offset * 20.0f;
                 o.Angle[2] = -10.0f;
             } else {
                 // 4:3 classic: preserve the exact original MU 0.97k arc positions & angles.
@@ -260,15 +260,7 @@ int Scene_CharSelect(void)
         DAT_07e11d6e = 0;
         // 0x3f800000 son los bits de 1.0f, no la magnitud.
         Gfx::ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-        const float savedFov = CameraFOV;
-        if (gWindow.IsWide() && gWindow.GetRealHeight() > 0 && (int)DAT_005616b0 < 0) {
-            // Keep the exact 4:3 horizontal FOV (tan(22.5 deg) * 4/3 = 0.552285) so the classic
-            // Logo05.bmd (Main_earth.ozj) fills 16:9 edge-to-edge with zero black gap on the right.
-            const float aspect = (float)gWindow.GetRealWidth() / (float)gWindow.GetRealHeight();
-            CameraFOV = 2.0f * std::atan(0.552285f / aspect) * (180.0f / 3.14159265f);
-        }
         GL_BeginViewport(0, 0, 0x280, 0x1e0);
-        CameraFOV = savedFov;
         Camera_BuildMouseRay(MouseX, MouseY, (float *)&DAT_083a4110);
 
         SceneCharSelect_PrepareLighting();
