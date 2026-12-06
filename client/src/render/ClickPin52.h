@@ -130,10 +130,10 @@ inline void Render() {
     const float baseG = 0.72f * masterFade;
     const float baseB = 0.32f * masterFade;
 
-    // Setup additive terrain decal state (matches EnableAlphaBlend)
+    // Setup additive terrain decal state (matches GL_SetBlendAdditive)
     Gfx::Enable(Gfx::Cap::Texture2D);
     Gfx::Enable(Gfx::Cap::Blend);
-    Gfx::BlendFunc(Gfx::Factor::SrcAlpha, Gfx::Factor::One);
+    Gfx::BlendFunc(Gfx::Factor::One, Gfx::Factor::One);
     Gfx::Disable(Gfx::Cap::CullFace);
     Gfx::Disable(Gfx::Cap::AlphaTest);
     Gfx::Enable(Gfx::Cap::DepthTest);

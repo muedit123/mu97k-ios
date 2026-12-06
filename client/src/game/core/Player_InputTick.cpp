@@ -1027,21 +1027,64 @@ void __cdecl Player_ProcessInput(void)
                 MouseLButtonPop = '\0';   // consume ambos flags
             }
         }
-        if (bMousePush && !MouseOnWindow) {
 #ifdef MU_MOBILE
-            // Mobile: tapping another player opens the quick Player Command Bar (Trade/Party/Guild)
-            // instead of walking onto their tile!
-            if (SelectedCharacter >= 0 && SelectedCharacter < 400 && !MobileTouchHUD::Get().joyActive) {
-                char* tapped = (char*)(CharactersClient + SelectedCharacter * CHARACTER_STRIDE);
-                if (tapped && tapped != (char*)Hero && tapped[0] != '\0' && AsObject(tapped)->Kind == 1) {
-                    MobileTouchHUD::SelectPlayerTarget(SelectedCharacter);
+        {
+            static bool s_mobilePlayerTapSwallow = false;
+            if (s_mobilePlayerTapSwallow) {
+                if (bClickHeld && !bMousePush) {
+                    goto end_tick_inc;
+                }
+                if (!bClickHeld) {
+                    s_mobilePlayerTapSwallow = false;
+                }
+            }
+            if (bMousePush && !MouseOnWindow && !MobileTouchHUD::Get().joyActive) {
+                // Mobile: touchscreen taps move MouseX/MouseY and push on the same frame
+                // without prior hover, so refresh the 3D picking ray + hover targets first!
+                Camera_BuildMouseRay(MouseX, MouseY, (float*)&DAT_083a4110);
+                Mouse_UpdateHoverTargets();
+
+                int tappedPlayerSlot = -1;
+                if (SelectedCharacter >= 0 && SelectedCharacter < 400) {
+                    char* tapped = (char*)(CharactersClient + SelectedCharacter * CHARACTER_STRIDE);
+                    if (tapped && tapped != (char*)Hero && tapped[0] != '\0' &&
+                        AsObject(tapped)->Live != '\0' && AsObject(tapped)->Kind == 1) {
+                        tappedPlayerSlot = SelectedCharacter;
+                    }
+                }
+                // Generous finger-radius screen-space fallback (36px in 640x480 UI space)
+                // in case the finger tapped slightly beside the thin 3D bounding box.
+                if (tappedPlayerSlot < 0) {
+                    int bestDistSq = 36 * 36;
+                    for (int s = 0; s < 400; ++s) {
+                        char* c = (char*)(CharactersClient + s * CHARACTER_STRIDE);
+                        if (!c || c == (char*)Hero || c[0] == '\0') continue;
+                        OBJECT* co = AsObject(c);
+                        if (!co->Live || !co->Visible || co->Kind != 1) continue;
+                        float pt[3] = { co->Position[0], co->Position[1], co->Position[2] + 65.0f };
+                        int sx = 0, sy = 0;
+                        Camera_ProjectWorldToScreen(pt, &sx, &sy);
+                        const int dx = (int)MouseX - sx;
+                        const int dy = (int)MouseY - sy;
+                        const int d2 = dx * dx + dy * dy;
+                        if (d2 <= bestDistSq) {
+                            bestDistSq = d2;
+                            tappedPlayerSlot = s;
+                        }
+                    }
+                }
+                if (tappedPlayerSlot >= 0) {
+                    MobileTouchHUD::SelectPlayerTarget(tappedPlayerSlot);
+                    s_mobilePlayerTapSwallow = true;
                     MouseLButtonPush = '\0';
                     MouseLButtonPop = '\0';
                     MouseLButton = 0;
                     goto end_tick_inc;
                 }
             }
+        }
 #endif
+        if (bMousePush && !MouseOnWindow) {
             if (MobileTouchHUD::Get().targetPlayerSlot >= 0 && !MobileTouchHUD::Get().joyActive) {
                 MobileTouchHUD::SelectPlayerTarget(-1);
             }
