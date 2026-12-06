@@ -31,6 +31,11 @@
 // una entidad válida in-game; acá Hero=NULL en login si aún no se asignó.
 // IDA: RenderCursor
 void __cdecl Cursor_Render(void) {
+#ifdef MU_MOBILE
+    // On mobile touchscreens, replace the floating PC hand/arrow cursor with direct
+    // touch-ripple feedback (keep repair hammer icon only when RepairEnable != 0).
+    if (RepairEnable == 0) return;
+#endif
     GL_SetBlendSrcOver('\x01');  // EnableAlphaTest(1)
     Gfx::Color3f(1.0f, 1.0f, 1.0f);
 

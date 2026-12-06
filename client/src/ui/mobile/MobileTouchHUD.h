@@ -69,6 +69,7 @@ extern char ShopOpened;
 extern char WarehouseOpened;
 extern char ChaosMixOpened;
 extern char TradeOpened;
+extern DWORD RepairEnable;
 extern char InputText[10][256];
 extern unsigned char TerrainWall[0x10000];
 extern char* __cdecl GetMapName(int iMap);
@@ -241,40 +242,45 @@ struct State {
     float tapRippleY = 0.0f;
     DWORD tapRippleMs = 0;
 
-    // Reference-faithful Modern MU Mobile HUD buttons
+    // 1-tap quick Right-Click mode for Shop / Trade / Warehouse / Chaos / Inventory
+    bool quickItemAction = true;
+    bool quickRightActive = false;
+    uint64_t quickRightFingerId = 0;
+
+    // Reference-faithful Modern MU Mobile HUD buttons (enlarged function buttons for thumb accuracy)
     Button buttons[21] = {
-        // ── [0..7] Bottom-Right: Main Target/Skill Orb + 5-Skill Crescent Arc + Switch + Pick ──
+        // ── [0..7] Bottom-Right: Main Target/Skill Orb + 5-Skill Crescent Arc + Reset + Pick ──
         { "",       Anchor::BottomRight, 0.140f, 0.770f, 0.064f, 0.0f, Visual::MainTargetOrb,     Action::RightClickSkill,   0,   true,  false, true,  false, 0, 0 },
-        { "1",      Anchor::BottomRight, 0.219f, 0.916f, 0.040f, 0.0f, Visual::SkillOrb,          Action::SkillSlot,         1,   true,  false, true,  false, 0, 0 },
-        { "2",      Anchor::BottomRight, 0.298f, 0.822f, 0.040f, 0.0f, Visual::SkillOrb,          Action::SkillSlot,         2,   true,  false, true,  false, 0, 0 },
-        { "3",      Anchor::BottomRight, 0.289f, 0.696f, 0.040f, 0.0f, Visual::SkillOrb,          Action::SkillSlot,         3,   true,  false, true,  false, 0, 0 },
-        { "4",      Anchor::BottomRight, 0.197f, 0.614f, 0.040f, 0.0f, Visual::SkillOrb,          Action::SkillSlot,         4,   true,  false, true,  false, 0, 0 },
-        { "5",      Anchor::BottomRight, 0.072f, 0.618f, 0.040f, 0.0f, Visual::SkillOrb,          Action::SkillSlot,         5,   true,  false, true,  false, 0, 0 },
-        { "",       Anchor::BottomRight, 0.132f, 0.918f, 0.031f, 0.0f, Visual::ActionReset,       Action::SendReset,         0,   true,  false, true,  false, 0, 0 },
-        { "",       Anchor::BottomRight, 0.054f, 0.918f, 0.031f, 0.0f, Visual::ActionPickHand,    Action::VirtualKey,        32,  true,  false, true,  false, 0, 0 },
+        { "1",      Anchor::BottomRight, 0.228f, 0.910f, 0.042f, 0.0f, Visual::SkillOrb,          Action::SkillSlot,         1,   true,  false, true,  false, 0, 0 },
+        { "2",      Anchor::BottomRight, 0.304f, 0.816f, 0.042f, 0.0f, Visual::SkillOrb,          Action::SkillSlot,         2,   true,  false, true,  false, 0, 0 },
+        { "3",      Anchor::BottomRight, 0.294f, 0.690f, 0.042f, 0.0f, Visual::SkillOrb,          Action::SkillSlot,         3,   true,  false, true,  false, 0, 0 },
+        { "4",      Anchor::BottomRight, 0.198f, 0.608f, 0.042f, 0.0f, Visual::SkillOrb,          Action::SkillSlot,         4,   true,  false, true,  false, 0, 0 },
+        { "5",      Anchor::BottomRight, 0.074f, 0.612f, 0.042f, 0.0f, Visual::SkillOrb,          Action::SkillSlot,         5,   true,  false, true,  false, 0, 0 },
+        { "",       Anchor::BottomRight, 0.144f, 0.912f, 0.039f, 0.0f, Visual::ActionReset,       Action::SendReset,         0,   true,  false, true,  false, 0, 0 },
+        { "",       Anchor::BottomRight, 0.056f, 0.912f, 0.039f, 0.0f, Visual::ActionPickHand,    Action::VirtualKey,        32,  true,  false, true,  false, 0, 0 },
 
         // ── [8..10] Mid-Left: 3 Square Quick-Potion Slots (HP / MP / E) ──
-        { "HP",     Anchor::BottomLeft,  0.046f, 0.592f, 0.064f, 0.064f, Visual::PotionSquare,    Action::VirtualKey,        'Q', true,  false, true,  false, 0, 0 },
-        { "MP",     Anchor::BottomLeft,  0.122f, 0.592f, 0.064f, 0.064f, Visual::PotionSquare,    Action::VirtualKey,        'W', true,  false, true,  false, 0, 0 },
-        { "+",      Anchor::BottomLeft,  0.198f, 0.592f, 0.064f, 0.064f, Visual::PotionSquare,    Action::VirtualKey,        'E', true,  false, true,  false, 0, 0 },
+        { "HP",     Anchor::BottomLeft,  0.052f, 0.585f, 0.074f, 0.074f, Visual::PotionSquare,    Action::VirtualKey,        'Q', true,  false, true,  false, 0, 0 },
+        { "MP",     Anchor::BottomLeft,  0.138f, 0.585f, 0.074f, 0.074f, Visual::PotionSquare,    Action::VirtualKey,        'W', true,  false, true,  false, 0, 0 },
+        { "+",      Anchor::BottomLeft,  0.224f, 0.585f, 0.074f, 0.074f, Visual::PotionSquare,    Action::VirtualKey,        'E', true,  false, true,  false, 0, 0 },
 
         // ── [11] Mid-Right: Circular CHAT Button ──
-        { "CHAT",   Anchor::BottomRight, 0.046f, 0.465f, 0.031f, 0.0f, Visual::ChatBubble,        Action::OpenChat,          13,  true,  false, true,  false, 0, 0 },
+        { "CHAT",   Anchor::BottomRight, 0.056f, 0.455f, 0.044f, 0.0f, Visual::ChatBubble,        Action::OpenChat,          13,  true,  false, true,  false, 0, 0 },
 
-        // ── [12..15] Top-Right: 4 Circular Metallic Icon Buttons (Menu, BAG, CHAR, MOVE) ──
-        { "Menu",     Anchor::TopRight,  0.048f, 0.060f, 0.036f, 0.0f, Visual::TopMenu,           Action::ToggleMenuDrawer,  0,   true,  false, false, false, 0, 0 },
-        { "BAG (I)",  Anchor::TopRight,  0.132f, 0.060f, 0.036f, 0.0f, Visual::TopBag,            Action::VirtualKey,        'I', true,  false, false, false, 0, 0 },
-        { "CHAR (C)", Anchor::TopRight,  0.216f, 0.060f, 0.036f, 0.0f, Visual::TopChar,           Action::VirtualKey,        'C', true,  false, false, false, 0, 0 },
-        { "MOVE",     Anchor::TopRight,  0.300f, 0.060f, 0.036f, 0.0f, Visual::TopMove,           Action::VirtualKey,        'M', true,  false, false, false, 0, 0 },
+        // ── [12..15] Top-Right: 4 Large Circular Metallic Icon Buttons (Menu, BAG, CHAR, MOVE) ──
+        { "Menu",     Anchor::TopRight,  0.060f, 0.072f, 0.048f, 0.0f, Visual::TopMenu,           Action::ToggleMenuDrawer,  0,   true,  false, false, false, 0, 0 },
+        { "BAG (I)",  Anchor::TopRight,  0.168f, 0.072f, 0.048f, 0.0f, Visual::TopBag,            Action::VirtualKey,        'I', true,  false, false, false, 0, 0 },
+        { "CHAR (C)", Anchor::TopRight,  0.276f, 0.072f, 0.048f, 0.0f, Visual::TopChar,           Action::VirtualKey,        'C', true,  false, false, false, 0, 0 },
+        { "MOVE",     Anchor::TopRight,  0.384f, 0.072f, 0.048f, 0.0f, Visual::TopMove,           Action::VirtualKey,        'M', true,  false, false, false, 0, 0 },
 
-        // ── [16..19] Top-Left: 3 Mini Circular Helper Icons + Battery % Indicator beside HP bar ──
-        { "",       Anchor::TopLeft,     0.448f, 0.036f, 0.020f, 0.0f, Visual::HelperSword,       Action::LeftClickAttack,   0,   true,  false, false, false, 0, 0 },
-        { "",       Anchor::TopLeft,     0.496f, 0.036f, 0.020f, 0.0f, Visual::HelperGear,        Action::ToggleMuHelperUI,  0,   true,  false, false, false, 0, 0 },
-        { "",       Anchor::TopLeft,     0.544f, 0.036f, 0.020f, 0.0f, Visual::HelperAutoPlay,    Action::ToggleAutoFarm,    0,   true,  false, false, false, 0, 0 },
-        { "",       Anchor::TopLeft,     0.592f, 0.036f, 0.020f, 0.0f, Visual::HelperBattery,     Action::None,              0,   true,  false, false, false, 0, 0 },
+        // ── [16..19] Top-Left: 3 Larger Circular Helper Icons + Battery % Indicator beside HP bar ──
+        { "",       Anchor::TopLeft,     0.452f, 0.046f, 0.029f, 0.0f, Visual::HelperSword,       Action::LeftClickAttack,   0,   true,  false, false, false, 0, 0 },
+        { "",       Anchor::TopLeft,     0.518f, 0.046f, 0.029f, 0.0f, Visual::HelperGear,        Action::ToggleMuHelperUI,  0,   true,  false, false, false, 0, 0 },
+        { "",       Anchor::TopLeft,     0.584f, 0.046f, 0.029f, 0.0f, Visual::HelperAutoPlay,    Action::ToggleAutoFarm,    0,   true,  false, false, false, 0, 0 },
+        { "",       Anchor::TopLeft,     0.650f, 0.046f, 0.029f, 0.0f, Visual::HelperBattery,     Action::None,              0,   true,  false, false, false, 0, 0 },
 
         // ── [20] Login / CharSelect only: compact Keyboard toggle ──
-        { "KB",     Anchor::TopRight,    0.044f, 0.030f, 0.062f, 0.034f, Visual::Pill,            Action::ToggleKeyboard,    0,   false, true,  false, false, 0, 0 },
+        { "KB",     Anchor::TopRight,    0.056f, 0.042f, 0.080f, 0.048f, Visual::Pill,            Action::ToggleKeyboard,    0,   false, true,  false, false, 0, 0 },
     };
 
     // Compact 2-column Menu Drawer under Top-Right "Menu" orb
@@ -358,6 +364,32 @@ inline bool AnyPanelOpen() {
 
 inline bool LeftPanelOpen() {
     return gMoveList.IsOpen();
+}
+
+inline bool IsItemPanelOpen() {
+    return SceneFlag == 5 && (ShopOpened || TradeOpened || WarehouseOpened || ChaosMixOpened || InventoryOpened);
+}
+
+inline void QuickModePillRect(float sw, float sh, float& x, float& y, float& w, float& h) {
+    w = sh * 0.44f;
+    h = sh * 0.072f;
+    x = sw * 0.27f;
+    y = sh * 0.022f;
+}
+
+inline bool ShouldUseQuickRightClick(float px, float py, float sw, float sh) {
+    const auto& s = Get();
+    if (!IsEnabled() || !IsItemPanelOpen() || !s.quickItemAction) return false;
+    if ((int)pPickedItemKey > 0 || RepairEnable != 0) return false;
+    const float uiWidthPx = float(gWindow.GetWidth() ? gWindow.GetWidth() : 640);
+    const float uiOffX = float(gWindow.GetUiOffsetX());
+    const float uiX = (px - uiOffX) * 640.0f / uiWidthPx;
+    const float uiY = py * 480.0f / (sh > 1.0f ? sh : 480.0f);
+    // Item grids in Inventory/Shop/Trade/Warehouse/Chaos sit inside right panels (x >= 255)
+    // and vertically within [42..368]; bottom action buttons (OK/Zen/Repair/Close) at y > 368
+    // automatically remain normal Left-Click!
+    const int rightPanelEdge = gWindow.PanelOrigin(Ui::InventoryPair);
+    return (uiX >= float(rightPanelEdge) - 6.0f) && (uiY >= 42.0f && uiY <= 368.0f);
 }
 
 // Mobile Graphics Quality presets: 0=LOW (30fps + antilag), 1=MED (60fps, no bloom), 2=HIGH (60fps + bloom + shadows)
@@ -1112,6 +1144,27 @@ inline bool HandleTouch(int phase, uint64_t fingerId, float nx, float ny) {
     }
 
     if (phase == 0) {
+        // Floating 1-tap Buy/Sell/Trade/Move quick-mode toggle pill when item panels are open
+        if (inGame && IsItemPanelOpen()) {
+            float qx = 0, qy = 0, qw = 0, qh = 0;
+            QuickModePillRect(sw, sh, qx, qy, qw, qh);
+            if (PointInRect(px, py, qx, qy, qw, qh)) {
+                s.quickItemAction = !s.quickItemAction;
+                PlayBuffer(0x19, 0, 0);
+                return true;
+            }
+            if (ShouldUseQuickRightClick(px, py, sw, sh)) {
+                s.quickRightActive = true;
+                s.quickRightFingerId = fingerId;
+                s.tapRippleX = px;
+                s.tapRippleY = py;
+                s.tapRippleMs = Platform::GetTimer().Ticks();
+                EmitInput({ Platform::InputEventType::MouseMove, int(px), int(py) });
+                Platform::GetInput().SetVirtualKey(2, true);
+                EmitInput({ Platform::InputEventType::RightDown, int(px), int(py) });
+                return true;
+            }
+        }
         // While carrying a picked-up inventory/equipment item, let all screen touches pass
         // straight through to the game so the player can drag or drop anywhere (ground/slots).
         if (inGame && (int)pPickedItemKey > 0) {
@@ -1237,6 +1290,9 @@ inline bool HandleTouch(int phase, uint64_t fingerId, float nx, float ny) {
     }
 
     if (phase == 1) {
+        if (s.quickRightActive && fingerId == s.quickRightFingerId) {
+            return true;
+        }
         if (s.joyActive && fingerId == s.joyFingerId) {
             UpdateJoystickVector(px, py, sh);
             return true;
@@ -1247,6 +1303,12 @@ inline bool HandleTouch(int phase, uint64_t fingerId, float nx, float ny) {
         return false;
     }
 
+    if (s.quickRightActive && fingerId == s.quickRightFingerId) {
+        s.quickRightActive = false;
+        Platform::GetInput().SetVirtualKey(2, false);
+        EmitInput({ Platform::InputEventType::RightUp, int(px), int(py) });
+        return true;
+    }
     if (s.joyActive && fingerId == s.joyFingerId) {
         s.joyActive = false;
         s.joyDx = 0.0f;
@@ -2635,7 +2697,23 @@ inline void Render() {
         CachTexture = 0xFFFFFFFF;
     }
 
-    // 4) Overlays (Menu Drawer & 5-Slot Skill Picker)
+    // 4) Overlays (Menu Drawer & 5-Slot Skill Picker & Shop/Trade Quick-Tap Pill)
+    if (inGame && IsItemPanelOpen()) {
+        float qx = 0, qy = 0, qw = 0, qh = 0;
+        QuickModePillRect(sw, sh, qx, qy, qw, qh);
+        Gfx::Disable(Gfx::Cap::Texture2D);
+        Gfx::Enable(Gfx::Cap::Blend);
+        Gfx::BlendFunc(Gfx::Factor::SrcAlpha, Gfx::Factor::OneMinusSrcAlpha);
+        if (s.quickItemAction) {
+            DrawDetail::FillRect(qx, qy, qw, qh, 0.10f, 0.36f, 0.26f, 0.94f);
+            DrawDetail::StrokeRect(qx, qy, qw, qh, 2.0f, 0.42f, 0.90f, 0.68f, 0.95f);
+            DrawDetail::Label(qx + qw * 0.5f, qy + qh * 0.50f, "MUA/BAN/CHUYEN: 1 CHAM", 0xffe8fff4);
+        } else {
+            DrawDetail::FillRect(qx, qy, qw, qh, 0.18f, 0.19f, 0.21f, 0.92f);
+            DrawDetail::StrokeRect(qx, qy, qw, qh, 2.0f, 0.58f, 0.60f, 0.64f, 0.90f);
+            DrawDetail::Label(qx + qw * 0.5f, qy + qh * 0.50f, "KEO THA / SAP XEP (TRAI)", 0xffe0e4ec);
+        }
+    }
     if (inGame && s.menuDrawerOpen) {
         DrawDetail::RenderMenuDrawer(sw, sh);
     }
