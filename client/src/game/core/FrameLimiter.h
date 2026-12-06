@@ -15,6 +15,7 @@ public:
     void DiscardElapsed();
     // DESVIACION: preferencias del dibujo; el paso SIM conserva siempre 40 ms.
     void SetFpsLimit(int fps) { m_FpsLimit = fps >= 0 ? fps : 60; }
+    int FpsLimit() const { return m_FpsLimit; }
     void SetRenderDecoupled(bool enabled) { m_RenderDecoupled = enabled; }
     bool IsRenderDecoupled() const { return m_RenderDecoupled; }
     void Shutdown();
