@@ -205,11 +205,29 @@ void SceneCharSelect_PrepareLighting()
         hover.Light[0]=hover.Light[1]=hover.Light[2]=brightness;
         hover.BlendMeshLight=brightness;
     }
+    const bool wideLineup = gWindow.IsWide();
+    const bool allowReposition = (SceneFlag == 4 && (int)DAT_005616b0 < 0 && LoginSubState < 0x19);
     for (int slot=0;slot<5;++slot) {
-        OBJECT &o=((CHARACTER *)CharactersClient)[slot].Object;
+        CHARACTER &ch = ((CHARACTER *)CharactersClient)[slot];
+        OBJECT &o = ch.Object;
         const float light=slot==SelectedHero || slot==SelectedCharacter ?
             1.0f : brightness*0.5f;
         o.Light[0]=o.Light[1]=o.Light[2]=light;
+        if (allowReposition && o.Live != '\0' && ch.Movement == 0) {
+            if (wideLineup) {
+                // 16:9 widescreen: arrange the 5 characters in a straight horizontal line
+                // perpendicular to the CharSelect camera (yaw = -10 deg), facing straight ahead.
+                const float offset = (float)(slot - 2);
+                o.Position[0] = 200.0f + offset * 122.0f;
+                o.Position[1] = 40.0f - offset * 21.5f;
+                o.Angle[2] = -10.0f;
+            } else {
+                // 4:3 classic: preserve the exact original MU 0.97k arc positions & angles.
+                o.Position[0] = (float)slot * 100.0f;
+                o.Position[1] = (float)slot * 50.0f - 50.0f;
+                o.Angle[2] = (float)(slot - 1) * 15.0f;
+            }
+        }
     }
 }
 
