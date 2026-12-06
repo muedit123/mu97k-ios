@@ -74,6 +74,7 @@ extern char InputText[10][256];
 extern unsigned char TerrainWall[0x10000];
 extern char* __cdecl GetMapName(int iMap);
 extern void __cdecl SendChat(char* Text);
+extern "C" void Chat_SendChatLine(const char* text);
 extern void __cdecl RenderText(int x, int y, char* text, int p1, int p2, void* p3);
 extern void __cdecl GL_BindTextureSlot(int texture_type);
 extern void __cdecl GL_DrawTexture(int id, float x, float y, float w, float h,
@@ -247,6 +248,11 @@ struct State {
     bool quickRightActive = false;
     uint64_t quickRightFingerId = 0;
 
+    // Tapped other-player command bar (Trade / Party / Guild / Close)
+    int targetPlayerSlot = -1;
+    char targetPlayerName[48]{};
+    DWORD targetPlayerMs = 0;
+
     // Reference-faithful Modern MU Mobile HUD buttons (enlarged function buttons for thumb accuracy)
     Button buttons[21] = {
         // ── [0..7] Bottom-Right: Main Target/Skill Orb + 5-Skill Crescent Arc + Reset + Pick ──
@@ -375,6 +381,49 @@ inline void QuickModePillRect(float sw, float sh, float& x, float& y, float& w, 
     h = sh * 0.072f;
     x = sw * 0.27f;
     y = sh * 0.022f;
+}
+
+inline void SelectPlayerTarget(int slot) {
+    auto& s = Get();
+    if (slot < 0 || slot >= 400 || !CharactersClient) {
+        s.targetPlayerSlot = -1;
+        s.targetPlayerName[0] = '\0';
+        return;
+    }
+    const char* ent = reinterpret_cast<const char*>(CharactersClient) + slot * CHARACTER_STRIDE;
+    if (!ent || ent[0] == '\0' || ent == Hero) return;
+    const EntityView view(reinterpret_cast<const BYTE*>(ent));
+    const char* name = view.Name();
+    if (!name || !name[0]) return;
+    s.targetPlayerSlot = slot;
+    std::snprintf(s.targetPlayerName, sizeof(s.targetPlayerName), "%.40s", name);
+    s.targetPlayerMs = Platform::GetTimer().Ticks();
+    PlayBuffer(0x19, 0, 0);
+}
+
+inline bool HasActivePlayerTarget() {
+    auto& s = Get();
+    if (SceneFlag != 5 || s.targetPlayerSlot < 0 || !s.targetPlayerName[0] || !CharactersClient) return false;
+    const DWORD now = Platform::GetTimer().Ticks();
+    if (now - s.targetPlayerMs > 12000) {
+        s.targetPlayerSlot = -1;
+        s.targetPlayerName[0] = '\0';
+        return false;
+    }
+    const char* ent = reinterpret_cast<const char*>(CharactersClient) + s.targetPlayerSlot * CHARACTER_STRIDE;
+    if (!ent || ent[0] == '\0') {
+        s.targetPlayerSlot = -1;
+        s.targetPlayerName[0] = '\0';
+        return false;
+    }
+    return true;
+}
+
+inline void PlayerActionBarRect(float sw, float sh, float& x, float& y, float& w, float& h) {
+    w = sh * 0.68f;
+    h = sh * 0.125f;
+    x = (sw - w) * 0.5f;
+    y = sh * 0.135f;
 }
 
 inline bool ShouldUseQuickRightClick(float px, float py, float sw, float sh) {
@@ -1144,6 +1193,44 @@ inline bool HandleTouch(int phase, uint64_t fingerId, float nx, float ny) {
     }
 
     if (phase == 0) {
+        // Floating Player Command Bar (Trade / Party / Guild / Close) when another player was tapped
+        if (inGame && HasActivePlayerTarget()) {
+            float px0 = 0, py0 = 0, pw = 0, ph = 0;
+            PlayerActionBarRect(sw, sh, px0, py0, pw, ph);
+            if (PointInRect(px, py, px0, py0, pw, ph)) {
+                const float btnY = py0 + ph * 0.46f;
+                const float btnH = ph * 0.46f;
+                const float pad = pw * 0.025f;
+                const float gap = pw * 0.018f;
+                const float closeW = pw * 0.11f;
+                const float cmdW = (pw - pad * 2.0f - closeW - gap * 3.0f) / 3.0f;
+                const float xTrade = px0 + pad;
+                const float xParty = xTrade + cmdW + gap;
+                const float xGuild = xParty + cmdW + gap;
+                const float xClose = xGuild + cmdW + gap;
+                char cmd[80]{};
+                if (PointInRect(px, py, xTrade, btnY, cmdW, btnH)) {
+                    std::snprintf(cmd, sizeof(cmd), "/trade %s", s.targetPlayerName);
+                    Chat_SendChatLine(cmd);
+                    s.targetPlayerSlot = -1;
+                    PlayBuffer(0x19, 0, 0);
+                } else if (PointInRect(px, py, xParty, btnY, cmdW, btnH)) {
+                    std::snprintf(cmd, sizeof(cmd), "/party %s", s.targetPlayerName);
+                    Chat_SendChatLine(cmd);
+                    s.targetPlayerSlot = -1;
+                    PlayBuffer(0x19, 0, 0);
+                } else if (PointInRect(px, py, xGuild, btnY, cmdW, btnH)) {
+                    std::snprintf(cmd, sizeof(cmd), "/guild %s", s.targetPlayerName);
+                    Chat_SendChatLine(cmd);
+                    s.targetPlayerSlot = -1;
+                    PlayBuffer(0x19, 0, 0);
+                } else if (PointInRect(px, py, xClose, btnY, closeW, btnH)) {
+                    s.targetPlayerSlot = -1;
+                    PlayBuffer(0x19, 0, 0);
+                }
+                return true;
+            }
+        }
         // Floating 1-tap Buy/Sell/Trade/Move quick-mode toggle pill when item panels are open
         if (inGame && IsItemPanelOpen()) {
             float qx = 0, qy = 0, qw = 0, qh = 0;
@@ -2697,7 +2784,44 @@ inline void Render() {
         CachTexture = 0xFFFFFFFF;
     }
 
-    // 4) Overlays (Menu Drawer & 5-Slot Skill Picker & Shop/Trade Quick-Tap Pill)
+    // 4) Overlays (Player Command Bar, Menu Drawer, 5-Slot Skill Picker & Shop/Trade Quick-Tap Pill)
+    if (inGame && HasActivePlayerTarget()) {
+        float px0 = 0, py0 = 0, pw = 0, ph = 0;
+        PlayerActionBarRect(sw, sh, px0, py0, pw, ph);
+        Gfx::Disable(Gfx::Cap::Texture2D);
+        Gfx::Enable(Gfx::Cap::Blend);
+        Gfx::BlendFunc(Gfx::Factor::SrcAlpha, Gfx::Factor::OneMinusSrcAlpha);
+        DrawDetail::FillRect(px0, py0, pw, ph, 0.12f, 0.13f, 0.15f, 0.94f);
+        DrawDetail::StrokeRect(px0, py0, pw, ph, 2.0f, 0.58f, 0.60f, 0.64f, 0.95f);
+        DrawDetail::Label(px0 + pw * 0.5f, py0 + ph * 0.22f, s.targetPlayerName, 0xfff8e498);
+
+        const float btnY = py0 + ph * 0.46f;
+        const float btnH = ph * 0.46f;
+        const float pad = pw * 0.025f;
+        const float gap = pw * 0.018f;
+        const float closeW = pw * 0.11f;
+        const float cmdW = (pw - pad * 2.0f - closeW - gap * 3.0f) / 3.0f;
+        const float xTrade = px0 + pad;
+        const float xParty = xTrade + cmdW + gap;
+        const float xGuild = xParty + cmdW + gap;
+        const float xClose = xGuild + cmdW + gap;
+
+        DrawDetail::FillRect(xTrade, btnY, cmdW, btnH, 0.22f, 0.24f, 0.27f, 0.96f);
+        DrawDetail::StrokeRect(xTrade, btnY, cmdW, btnH, 1.5f, 0.56f, 0.58f, 0.62f, 0.9f);
+        DrawDetail::Label(xTrade + cmdW * 0.5f, btnY + btnH * 0.5f, "GIAO DICH", 0xffffffff);
+
+        DrawDetail::FillRect(xParty, btnY, cmdW, btnH, 0.22f, 0.24f, 0.27f, 0.96f);
+        DrawDetail::StrokeRect(xParty, btnY, cmdW, btnH, 1.5f, 0.56f, 0.58f, 0.62f, 0.9f);
+        DrawDetail::Label(xParty + cmdW * 0.5f, btnY + btnH * 0.5f, "PARTY", 0xffffffff);
+
+        DrawDetail::FillRect(xGuild, btnY, cmdW, btnH, 0.22f, 0.24f, 0.27f, 0.96f);
+        DrawDetail::StrokeRect(xGuild, btnY, cmdW, btnH, 1.5f, 0.56f, 0.58f, 0.62f, 0.9f);
+        DrawDetail::Label(xGuild + cmdW * 0.5f, btnY + btnH * 0.5f, "GUILD", 0xffffffff);
+
+        DrawDetail::FillRect(xClose, btnY, closeW, btnH, 0.28f, 0.20f, 0.20f, 0.96f);
+        DrawDetail::StrokeRect(xClose, btnY, closeW, btnH, 1.5f, 0.58f, 0.45f, 0.45f, 0.9f);
+        DrawDetail::Label(xClose + closeW * 0.5f, btnY + btnH * 0.5f, "X", 0xffffffff);
+    }
     if (inGame && IsItemPanelOpen()) {
         float qx = 0, qy = 0, qw = 0, qh = 0;
         QuickModePillRect(sw, sh, qx, qy, qw, qh);

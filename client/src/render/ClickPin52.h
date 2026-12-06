@@ -48,12 +48,15 @@ inline Gfx::Texture DecodeEmbeddedJpeg(const std::uint8_t* data, std::size_t len
     Gfx::Texture tex = Gfx::CreateTexture();
     if (!tex) return 0;
     Gfx::BindTexture(tex);
+    const int prevAlign = Gfx::UnpackAlignment();
+    Gfx::SetUnpackAlignment(1);
     Gfx::TexParameter(Gfx::TexParam::MinFilter, Gfx::TexValue::Linear);
     Gfx::TexParameter(Gfx::TexParam::MagFilter, Gfx::TexValue::Linear);
     Gfx::TexParameter(Gfx::TexParam::WrapS, Gfx::TexValue::ClampToEdge);
     Gfx::TexParameter(Gfx::TexParam::WrapT, Gfx::TexValue::ClampToEdge);
     const Gfx::Format fmt = (img.channels == 4) ? Gfx::Format::RGBA : Gfx::Format::RGB;
     Gfx::TexImage2D(img.channels, img.width, img.height, fmt, img.pixels);
+    Gfx::SetUnpackAlignment(prevAlign);
     return tex;
 }
 
@@ -89,12 +92,12 @@ inline void DrawTerrainQuad(Gfx::Texture tex, float cx, float cy, float halfSize
     const float v[4]  = { 0.0f, 0.0f, 1.0f, 1.0f };
 
     Gfx::BindTexture(tex);
-    Gfx::Color4f(r, g, b, a);
+    BufferedDraw::Color4f(r, g, b, a);
     BufferedDraw::Begin(BufferedDraw::Primitive::Quads);
     for (int i = 0; i < 4; ++i) {
         const float wx = cx + lx[i] * cs - ly[i] * sn;
         const float wy = cy + lx[i] * sn + ly[i] * cs;
-        const float wz = RequestTerrainHeight(wx, wy) + 6.0f;
+        const float wz = RequestTerrainHeight(wx, wy) + 10.0f;
         BufferedDraw::TexCoord2f(u[i], v[i]);
         BufferedDraw::Vertex3f(wx, wy, wz);
     }
@@ -159,6 +162,7 @@ inline void Render() {
     // Restore GL state & legacy caches cleanly
     Gfx::DepthMask(true);
     Gfx::BlendFunc(Gfx::Factor::SrcAlpha, Gfx::Factor::OneMinusSrcAlpha);
+    BufferedDraw::Color4f(1.0f, 1.0f, 1.0f, 1.0f);
     Gfx::Color4f(1.0f, 1.0f, 1.0f, 1.0f);
     TextureEnable = 1;
     AlphaBlendType = 0;

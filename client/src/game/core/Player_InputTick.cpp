@@ -1027,6 +1027,25 @@ void __cdecl Player_ProcessInput(void)
                 MouseLButtonPop = '\0';   // consume ambos flags
             }
         }
+        if (bMousePush && !MouseOnWindow) {
+#ifdef MU_MOBILE
+            // Mobile: tapping another player opens the quick Player Command Bar (Trade/Party/Guild)
+            // instead of walking onto their tile!
+            if (SelectedCharacter >= 0 && SelectedCharacter < 400 && !MobileTouchHUD::Get().joyActive) {
+                char* tapped = (char*)(CharactersClient + SelectedCharacter * CHARACTER_STRIDE);
+                if (tapped && tapped != (char*)Hero && tapped[0] != '\0' && AsObject(tapped)->Kind == 1) {
+                    MobileTouchHUD::SelectPlayerTarget(SelectedCharacter);
+                    MouseLButtonPush = '\0';
+                    MouseLButtonPop = '\0';
+                    MouseLButton = 0;
+                    goto end_tick_inc;
+                }
+            }
+#endif
+            if (MobileTouchHUD::Get().targetPlayerSlot >= 0 && !MobileTouchHUD::Get().joyActive) {
+                MobileTouchHUD::SelectPlayerTarget(-1);
+            }
+        }
         // Si el mouse está sobre un panel (HUD bottom, skill expanded list, panels
         // right-side), bHoverActive=false para que los alt-targets (hover target, NPC
         // click, tertiary) NO procesen el click como movement. También se consume
