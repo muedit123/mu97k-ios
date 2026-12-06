@@ -215,13 +215,13 @@ void SceneCharSelect_PrepareLighting()
         o.Light[0]=o.Light[1]=o.Light[2]=light;
         if (allowReposition && o.Live != '\0' && ch.Movement == 0) {
             if (wideLineup) {
-                // 16:9 widescreen: arrange the 5 characters in a straight horizontal line
-                // perpendicular to the CharSelect camera (yaw = -10 deg), facing straight ahead,
-                // spaced to fit comfortably inside the classic Main_earth.ozj clearing.
+                // 16:9 widescreen: arrange the 5 characters on an exact screen-horizontal line.
+                // BeginOpengl rotates world Z by +CameraAngle[2] = -10 deg, so constant depth
+                // (view_y = 0) requires dy = +dx * tan(10 deg) = +112 * 0.17633 = +19.75f.
                 const float offset = (float)(slot - 2);
                 o.Position[0] = 200.0f + offset * 112.0f;
-                o.Position[1] = 40.0f - offset * 20.0f;
-                o.Angle[2] = -10.0f;
+                o.Position[1] = 40.0f + offset * 19.75f;
+                o.Angle[2] = 10.0f;
             } else {
                 // 4:3 classic: preserve the exact original MU 0.97k arc positions & angles.
                 o.Position[0] = (float)slot * 100.0f;
