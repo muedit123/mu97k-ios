@@ -144,9 +144,15 @@ void RenderInterpolation_Begin(int remainder) {
     }
     for (int slot=0;slot<401;++slot) {
         auto *c=slot==400 ? (CHARACTER *)CharacterView : CharactersClient ? (CHARACTER *)CharactersClient+slot : nullptr;
+#ifdef MU_MOBILE
+        if (!c || !c->Object.Live || (SceneFlag == 5 && !c->Object.Visible && (void *)c != (void *)Hero)) continue;
+#endif
         RenderPosePair pair;
         if (!c || !RenderSnapshots_Character(slot,RenderInterpolation_MaxDisplacement,pair)) continue;
         ApplyObject(c->Object,pair);
+#ifdef MU_MOBILE
+        if (SceneFlag == 5 && (void *)c != (void *)Hero) continue;
+#endif
         for (int part=0;part<11;++part) {
             if (!RenderSnapshots_Part(slot,part,RenderInterpolation_MaxDisplacement,pair)) continue;
             PART_t *piece=part<6 ? &c->BodyPart[part] : part<8 ? &c->Weapon[part-6] : part==8 ? &c->Wing : part==9 ? &c->Helper : &c->Flag;
@@ -154,6 +160,9 @@ void RenderInterpolation_Begin(int remainder) {
             piece->AnimationFrame=pose.animationFrame; piece->PriorAnimationFrame=pose.priorAnimationFrame;
         }
     }
+#ifdef MU_MOBILE
+    if (SceneFlag == 5) return;
+#endif
     if (Items) for (int slot=0;slot<1000;++slot) {
         RenderPosePair pair;
         if (RenderSnapshots_Item(slot,RenderInterpolation_MaxDisplacement,pair))

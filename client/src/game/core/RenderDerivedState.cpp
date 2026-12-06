@@ -57,6 +57,18 @@ void RenderDerivedState_Begin() {
     active=true; scene=SceneFlag; world=gMapManager.GetCurrentMap(); models=Models;
     // DESVIACION: los slots libres de personajes e items no se dibujan ni se
     // interpolan; copiar sólo los vivos.
+#ifdef MU_MOBILE
+    // Mobile: only save/restore Hero + visible characters (skip copying the entire
+    // ~340 KB Models table, 1000 ground items, FX pools, and scratch buffers every frame).
+    if (SceneFlag == 5) {
+        if (CharactersClient) for (int slot=0; slot<400; ++slot) {
+            auto *character=(CHARACTER *)CharactersClient+slot;
+            if (character->Object.Live && (character->Object.Visible || (void *)character == (void *)Hero))
+                SaveObject(character,sizeof(CHARACTER));
+        }
+        return;
+    }
+#endif
     if (CharactersClient) for (int slot=0; slot<400; ++slot) {
         auto *character=(CHARACTER *)CharactersClient+slot;
         if (character->Object.Live) SaveObject(character,sizeof(CHARACTER));

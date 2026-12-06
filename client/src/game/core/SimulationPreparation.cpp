@@ -134,8 +134,10 @@ void PrepareCharacter(CHARACTER &c) {
     ObjectPose_PrepareSimulation(AsObject(&c), 1);
     ObjectPose_TickMeshEvents(AsObject(&c), model,
         o.EnableBoneMatrix ? (float *)o.BoneMatrices : (float *)g_BoneScratch, 1);
+#ifndef MU_MOBILE
     MoltSilhouette_Tick(AsObject(&c), model,
         o.EnableBoneMatrix ? (float *)o.BoneMatrices : (float *)g_BoneScratch, 1);
+#endif
     MaterialVisuals_TickObjectDraw(&o);
     const int slot = (int)(((uintptr_t)&c - (uintptr_t)CharactersClient) / sizeof(CHARACTER));
     const bool hero = (void *)&c == (void *)Hero && SceneFlag == 5;
@@ -214,6 +216,9 @@ void Simulation_PrepareStep()
     memcpy(root, &DAT_06989c9c, sizeof(root));
     const float lod = _DAT_005597c8;
     Terrain_TickRenderWater();
+#ifdef MU_MOBILE
+    if (SceneFlag != 5 || (MoveSceneFrame & 1) == 0)
+#endif
     Terrain_PrepareSimulation();
     if (SceneFlag == 5) Particle_PrepareRender();
 #ifdef MU_MOBILE
