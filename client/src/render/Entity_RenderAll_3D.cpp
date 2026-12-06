@@ -86,6 +86,10 @@
 #include "render/WaterProfiles.h"
 #include <cstring>
 #include <cmath>
+#ifdef MU_MOBILE
+#include <algorithm>
+extern "C" bool g_MobileRenderingHero = false;
+#endif
 
 // DESVIACION (agua mejorada): lo que nada en un cauce hondo (Tamachan en el
 // foso de Lorencia) está a la altura del agua vieja, muy por debajo de la
@@ -177,6 +181,66 @@ void Entity_RenderAll_3D(void)
     DAT_07abf5d4 = 0;
     _DAT_07abf5e8 = 0;
     iVar2 = 0;
+
+#ifdef MU_MOBILE
+    if (SceneFlag == 5 && Hero) {
+        struct MobileEntityEntry {
+            int slot;
+            char* entity;
+            float distSq;
+            bool priority;
+        };
+        MobileEntityEntry candidates[400];
+        int candCount = 0;
+        const float hx = AsObject(Hero)->Position[0];
+        const float hy = AsObject(Hero)->Position[1];
+        constexpr float kMobileMaxEntityDistSq = 1550.0f * 1550.0f;
+        constexpr int kMobileMaxCrowdEntities = 24;
+
+        for (int slot = 0; slot < 400; ++slot) {
+            char* ent = (char*)(CharactersClient + slot * CHARACTER_STRIDE);
+            if (ent == Hero && *ent != '\0') {
+                AsObject(ent)->OBB[0]  = 1000.0f;
+                AsObject(ent)->OBB[11] = 1.0f;
+                AsObject(ent)->OBB[7]  = 1.0f;
+                AsObject(ent)->OBB[3]  = 1.0f;
+                FieldAs(ent, AsObject(ent)->Visible) = 1;
+                g_MobileRenderingHero = true;
+                RenderCharacter((undefined4*)ent, (undefined4*)ent, (undefined4*)0);
+                g_MobileRenderingHero = false;
+            } else if (swimmerDrawn[slot]) {
+                DAT_07abf5d4 = DAT_07abf5d4 + 1;
+            } else if ((*ent != '\0') && (FieldAs(ent, AsObject(ent)->Visible) != '\0')) {
+                const float dx = AsObject(ent)->Position[0] - hx;
+                const float dy = AsObject(ent)->Position[1] - hy;
+                const float d2 = dx * dx + dy * dy;
+                const bool prio = (slot == SelectedCharacter) || (slot == SelectedNpc);
+                if (prio || d2 <= kMobileMaxEntityDistSq) {
+                    candidates[candCount++] = {slot, ent, d2, prio};
+                }
+            }
+        }
+
+        if (candCount > kMobileMaxCrowdEntities) {
+            std::nth_element(candidates, candidates + kMobileMaxCrowdEntities, candidates + candCount,
+                [](const MobileEntityEntry& a, const MobileEntityEntry& b) {
+                    if (a.priority != b.priority) return a.priority;
+                    return a.distSq < b.distSq;
+                });
+            candCount = kMobileMaxCrowdEntities;
+        }
+
+        DAT_07abf5d4 += candCount;
+        g_MobileRenderingHero = false;
+        for (int k = 0; k < candCount; ++k) {
+            puVar4 = candidates[k].priority ? (undefined4*)0x1 : (undefined4*)0x0;
+            RenderCharacter((undefined4*)candidates[k].entity, (undefined4*)candidates[k].entity, puVar4);
+        }
+        ObjectPose_EndBatch();
+        std::memset(swimmerDrawn, 0, sizeof(swimmerDrawn));
+        return;
+    }
+#endif
 
     do {
         pcVar1 = (char *)(CharactersClient + iVar3);

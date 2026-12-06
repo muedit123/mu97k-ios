@@ -88,6 +88,10 @@ void __cdecl BMD__RenderMeshEffect(void *model, int param_1, int param_2)
 // Ojo que no son el mismo criterio: uno compara un campo y el otro el indice.
 void __cdecl BMD__RenderBodyShadow(void *model, int param_1, int param_2)
 {
+#ifdef MU_MOBILE
+    // On mobile, projected flat body shadows double all 3D character/monster draw calls.
+    return;
+#endif
     // DESVIACION (DLL Antilag, 0x00441F0D): sin sombras.
     if (gUserSettings.GetAntilag(ANTILAG_SHADOWS)) return;
     // DESVIACION: con las sombras proyectadas activas, la plana sobra.

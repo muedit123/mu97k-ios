@@ -130,12 +130,19 @@ void CHealthBar::DrawViewport() const
     const BYTE* base = (const BYTE*)(uintptr_t)CharactersClient;
     for (int i = 0; i < EntityView::Capacity; ++i) {
         const BYTE* entity = base + i * EntityView::Stride;
+#ifdef MU_MOBILE
+        if (!FieldAs(entity, AsObject(entity)->Visible)) continue;
+#endif
         const auto* bar = FindEntity(entity);
         if (!bar) continue;
         const EntityView view(entity);
         float position[3] = { view.X(), view.Y(), view.Z() + view.Height() + HealthBarLayout::WorldOffset };
         int x, y;
         Camera_ProjectWorldToScreen(position, &x, &y);
+#ifdef MU_MOBILE
+        if (x < -60 || x > 700 || y < -30 || y > 510) continue;
+        const float scale = 0.78f;
+#else
         // DESVIACION: el tamaño sigue a la distancia de la cámara (el DLL lo
         // dejaba fijo y con la cámara 3D alejada las barras quedaban enormes).
         // 100 unidades verticales miden ~31 px con la cámara normal.
@@ -145,6 +152,7 @@ void CHealthBar::DrawViewport() const
         const float span = sqrtf(float((ax - x) * (ax - x) + (ay - y) * (ay - y)));
         float scale = span / 31.0f;
         scale = scale < 0.4f ? 0.4f : scale > 1.0f ? 1.0f : scale;
+#endif
         const int width = int(HealthBarLayout::Width * scale + 0.5f);
         const int height = int(HealthBarLayout::Height * scale + 0.5f) < 3 ? 3 : int(HealthBarLayout::Height * scale + 0.5f);
         x -= width / 2;

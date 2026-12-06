@@ -254,6 +254,7 @@ void* __cdecl RenderCharacter(void *param_1_, void *param_2_, void *param_3)
             }
 
             short v15 = sVar2;
+#ifndef MU_MOBILE
             if (v15 != 330 && v15 != 331) {
                 *(BYTE *)((char *)puVar13 + 0x8C) = 1;       // EnableShadow = 1
                 RenderPartObject((intptr_t)param_1,
@@ -265,6 +266,7 @@ void* __cdecl RenderCharacter(void *param_1_, void *param_2_, void *param_3)
                              0, 2);
                 *(BYTE *)((char *)puVar13 + 0x8C) = 0;       // EnableShadow = 0
             }
+#endif
 
             // Status -24/-23 → render alpha bitmap on terrain (water reflection)
             if (v11 == (BYTE)-24 || v11 == (BYTE)-23) {

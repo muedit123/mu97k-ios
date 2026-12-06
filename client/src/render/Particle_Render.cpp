@@ -144,10 +144,17 @@ void Particle_PrepareRender() {
 void __cdecl Particle_RenderAll(void)
 {
     char* base = (char*)Effects;
+#ifdef MU_MOBILE
+    int mobileDrawn = 0;
+    const int mobileLimit = (DAT_07abf5d4 > 6) ? 48 : 96;
+#endif
     for (int i = 0; i < kEffectPoolSize; ++i) {
         char* slot = base + i * OBJECT_STRIDE;
         if (slot[0] == 0) continue;          // inactive
         if (FieldAs(slot, AsObject(slot)->Visible) == 0) continue;         // not visible
+#ifdef MU_MOBILE
+        if (++mobileDrawn > mobileLimit) break;
+#endif
 
         WORD typeCode = *(WORD*)(slot + 2);
         int  variant  = *(int*)(slot + 4);

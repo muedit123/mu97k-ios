@@ -636,6 +636,9 @@ void Render_Scene3D(void)
     }
     { RenderProfile::Scope measured(RenderProfile::Pass::Effects);
     Particle_RenderAll();                         // particle system draw
+#ifdef MU_MOBILE
+    if (DAT_07abf5d4 <= 4)
+#endif
     RenderBoids();                              // RenderBoids (decoration animals)
     }
     { RenderProfile::Scope measured(RenderProfile::Pass::Characters);
@@ -648,8 +651,15 @@ void Render_Scene3D(void)
     }
     // RenderFishs + RenderBugs — IDA Game_RenderTick:124-125. Fauna decorativa
     // (peces, mariposas).
+#ifdef MU_MOBILE
+    if (DAT_07abf5d4 <= 4) {
+        RenderFishs(0, 0, 0, 0);                    // RenderFishs
+        RenderBugs();                              // RenderBugs
+    }
+#else
     RenderFishs(0, 0, 0, 0);                    // RenderFishs
     RenderBugs();                              // RenderBugs
+#endif
     SkillEffects_RenderAll();
     ItemDrop_Render();
     EffectPool_RenderAll();

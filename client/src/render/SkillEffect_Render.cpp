@@ -116,9 +116,16 @@ void SkillEffect_Render(void)
     Gfx::Color3f(1.0f, 1.0f, 1.0f);
 
     // Iterate 200 slots × 0x70 bytes; pfVar1 lands at +0x0c per slot.
+#ifdef MU_MOBILE
+    int mobileDrawn = 0;
+    const int mobileLimit = (DAT_07abf5d4 > 6) ? 40 : 80;
+#endif
     for (int slot = 0; slot < 200; ++slot) {
         float *pfVar1 = (float*)(DAT_07c5ab3c + slot * 0x70 + 0x0c);
         if (*(char *)(pfVar1 + -3) == '\0') continue;   // not active
+#ifdef MU_MOBILE
+        if (++mobileDrawn > mobileLimit) break;
+#endif
 
         // IDA lee este campo como **DWORD**: `BindTexture(*((_DWORD *)v0 - 2))`.
         // Guarda un entero (el id de textura): leerlo como float y convertirlo

@@ -159,11 +159,19 @@ bool Draw(const Input& input) {
         }
         ShadowMapGL::Capture(triangles.data(),triangles.size());
     }
-    if(residentEnabled && !chrome && Resident(gl,*found,input)) {
+#ifdef MU_MOBILE
+    const bool allowResident = residentEnabled && (!chrome || input.chromeMap != nullptr);
+#else
+    const bool allowResident = residentEnabled && !chrome;
+#endif
+    if(allowResident && Resident(gl,*found,input)) {
         const bool offset=texture && input.offset;
-        const Skinning::ResidentDraw draw{input.model,input.key,gl.residentArray,mesh.indices.size(),mesh.maxBone,
+        Skinning::ResidentDraw draw{input.model,input.key,gl.residentArray,mesh.indices.size(),mesh.maxBone,
             input.positions,input.positionCount,input.colors,input.normalCount,lit,texture,input.bodyLight,color,uv,
             offset?input.u:0.f,offset?input.v:0.f};
+#ifdef MU_MOBILE
+        if(chrome) draw.chromeMap = input.chromeMap;
+#endif
         if(Skinning::DrawResident(draw)) {
             // Mismo contrato que la ruta CPU: el color y la UV actuales quedan
             // en los de la última esquina emitida.

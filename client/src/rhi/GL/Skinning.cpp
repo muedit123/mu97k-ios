@@ -51,6 +51,10 @@ void SetVector(GLint location,const float* value,float* previous) {
 }
 GLint paletteLocation,scalesLocation,originLocation,directionLocation,coefficientsLocation,bodyLightLocation,lightLocation,offsetLocation,shadowLocation,shadowOriginLocation;
 int lastShadow=-1;float lastShadowOrigin[3]{};
+#ifdef MU_MOBILE
+GLint chromeLocation=-1,chromeULocation=-1,chromeVLocation=-1;
+int lastChrome=-1;
+#endif
 struct Vertex { BufferedDraw::Vertex attributes;float normal[4];float bone; };
 std::vector<Vertex> vertices;
 #ifdef MU_MOBILE
@@ -79,6 +83,9 @@ uniform int useLight;
 uniform vec2 uvOffset;
 uniform int shadowMode;
 uniform vec3 shadowOrigin;
+uniform int chromeMode;
+uniform vec4 chromeU;
+uniform vec4 chromeV;
 vec3 rotateBone(vec3 p,int b) {
     int r=b*3;
     return vec3(dot(palette[r].xyz,p),dot(palette[r+1].xyz,p),dot(palette[r+2].xyz,p));
@@ -102,7 +109,12 @@ void main() {
         color.rgb=light*bodyLight;
     }
     vColor=clamp(color,0.0,1.0);
-    vUV=uTextureMatrix*(aUV+vec4(uvOffset,0.0,0.0));
+    if(chromeMode!=0) {
+        vec3 normal=rotateBone(rawNormal.xyz,int(rawNormal.w+0.5));
+        vUV=uTextureMatrix*vec4(dot(chromeU.xyz,normal)+chromeU.w,dot(chromeV.xyz,normal)+chromeV.w,0.0,1.0);
+    } else {
+        vUV=uTextureMatrix*(aUV+vec4(uvOffset,0.0,0.0));
+    }
     vFogDistance=abs((uModelView*position).z);
 }
 )GLSL";
@@ -162,6 +174,12 @@ void SelectUniforms(GLuint next){
         found=uniformLocations.emplace(next,locations).first;
     }
     const auto& p=found->second;paletteBaseLocation=p[0];paletteLocation=p[1];scalesLocation=p[2];originLocation=p[3];directionLocation=p[4];coefficientsLocation=p[5];bodyLightLocation=p[6];lightLocation=p[7];offsetLocation=p[8];shadowLocation=p[9];shadowOriginLocation=p[10];
+#ifdef MU_MOBILE
+    chromeLocation=glGetUniformLocation(next,"chromeMode");
+    chromeULocation=glGetUniformLocation(next,"chromeU");
+    chromeVLocation=glGetUniformLocation(next,"chromeV");
+    lastChrome=-1;
+#endif
 }
 bool Initialize() {
     if(program) return true;
@@ -255,12 +273,22 @@ bool UploadPalette() {
     return true;
 #endif
 }
-void SetUniforms(bool gpuLight,const float* bodyLight,const float* offset,const float* shadowOrigin=nullptr) {
+void SetUniforms(bool gpuLight,const float* bodyLight,const float* offset,const float* shadowOrigin=nullptr,const float* chromeMap=nullptr) {
     const bool shadow=shadowOrigin!=nullptr;
     if(lastShadow!=int(shadow)) { glUniform1i(shadowLocation,shadow?1:0);lastShadow=int(shadow); }
     if(shadow && (!uniformsReady || std::memcmp(lastShadowOrigin,shadowOrigin,sizeof(lastShadowOrigin)))) {
         glUniform3fv(shadowOriginLocation,1,shadowOrigin);std::copy(shadowOrigin,shadowOrigin+3,lastShadowOrigin);
     }
+#ifdef MU_MOBILE
+    const bool chrome=chromeMap!=nullptr;
+    if(lastChrome!=int(chrome)) { glUniform1i(chromeLocation,chrome?1:0);lastChrome=int(chrome); }
+    if(chrome) {
+        glUniform4fv(chromeULocation,1,chromeMap);
+        glUniform4fv(chromeVLocation,1,chromeMap+4);
+    }
+#else
+    (void)chromeMap;
+#endif
 #ifndef MU_MOBILE
     if(!uniformsReady) glUniform1i(paletteLocation,1);
     glUniform1i(paletteBaseLocation,paletteBase);
@@ -345,7 +373,7 @@ bool DrawResident(const ResidentDraw& d) {
     BufferedDraw::Activate(program,d.array,0);FragmentPipelineGL::Apply(program);
     SelectUniforms(program);
     const float offset[2]{d.uOffset,d.vOffset};
-    SetUniforms(d.lit,d.bodyLight,offset,d.shadow?d.shadowOrigin:nullptr);
+    SetUniforms(d.lit,d.bodyLight,offset,d.shadow?d.shadowOrigin:nullptr,d.chromeMap);
     // UV por vértice sólo si la malla se texturiza; si no, el valor actual
     // capturado, como la ruta CPU. El estado de los arrays queda en el VAO.
     if(d.textured) glEnableVertexAttribArray(2);

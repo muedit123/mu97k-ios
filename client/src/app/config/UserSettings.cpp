@@ -109,15 +109,19 @@ void CUserSettings::Load(const char* iniPath)
     m_HDTextures = m_StartupHDTextures = ReadRange("Window", "HDTextures", iniPath, 0, 1, 0) != 0;
     m_Shadows = ReadRange("Window", "Shadows", iniPath, 0, 2, 0);
     m_DepthFog = ReadRange("Window", "DepthFog", iniPath, 0, 1, 0) != 0;
-    m_DynamicLights = ReadRange("Window", "DynamicLights", iniPath, 0, 2, 1);
 #ifdef MU_MOBILE
+    m_DynamicLights = ReadRange("Window", "DynamicLights", iniPath, 0, 2, 0);
     m_Bloom = ReadRange("Window", "Bloom", iniPath, 0, 2, 0);
+    m_Sky = ReadRange("Window", "Sky", iniPath, 0, 1, 0) != 0;
+    m_Underwater = ReadRange("Window", "Underwater", iniPath, 0, 2, 0);
+    m_WorldWater = ReadRange("Window", "WorldWater", iniPath, 0, 1, 0) != 0;
 #else
+    m_DynamicLights = ReadRange("Window", "DynamicLights", iniPath, 0, 2, 1);
     m_Bloom = ReadRange("Window", "Bloom", iniPath, 0, 2, 1);
-#endif
     m_Sky = ReadRange("Window", "Sky", iniPath, 0, 1, 1) != 0;
     m_Underwater = ReadRange("Window", "Underwater", iniPath, 0, 2, 2);
     m_WorldWater = ReadRange("Window", "WorldWater", iniPath, 0, 1, 1) != 0;
+#endif
     m_DrawDistance = ReadRange("Window", "DrawDistance", iniPath, 0, 3, 0);
     if (m_Resolution < -1 || m_Resolution >= MAX_USER_RESOLUTION) {
         char line[96];

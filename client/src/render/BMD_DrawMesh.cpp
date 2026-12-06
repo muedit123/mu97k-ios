@@ -78,6 +78,7 @@
 #include <cstring>
 #ifdef MU_MOBILE
 extern "C" void Skeleton_MaterializeDeferred(void);
+extern "C" bool g_MobileRenderingHero;
 #endif
 #include "render/BMDDevice.h"
 #include "game/item/ItemDefines.h"
@@ -285,6 +286,13 @@ void __cdecl BMD__RenderMesh(void *bmd_obj, float meshIdx, int flags,
     } else {
         uVar7 = uVar6 & 4;
         if (((uVar7 == 4) || ((bVar4 & 8) == 8)) || ((uVar6 & 0x200) == 0x200)) {
+#ifdef MU_MOBILE
+            // In crowded mobile scenes (>8 visible characters/monsters), skip secondary
+            // chrome/oil/glow overlay passes on non-Hero entities to cut draw calls in half.
+            if (!g_MobileRenderingHero && SceneFlag == 5 && DAT_07abf5d4 > 8) {
+                return;
+            }
+#endif
             // RENDER_CHROME / OIL / OBJ: compute wavy texcoords
             if ((mesh->TextureFlags != 0) && (static_cast<const char*>(mesh->TextureFlags)[3] != '\0')) {
                 return;
@@ -320,8 +328,11 @@ void __cdecl BMD__RenderMesh(void *bmd_obj, float meshIdx, int flags,
 
             if (0 < mesh->NormalCount) {
 #ifdef MU_MOBILE
-                Skeleton_MaterializeDeferred();
+                // GPU UBO skinning computes chrome UVs directly from chromeMap in the vertex shader;
+                // only materialize CPU normals/UVs if deferred skinning is not active.
+                if (!Skinning::Pose::IsDeferred())
 #endif
+                {
                 // Ojo: Ghidra decompiló mal la base.
                 // Disasm @ 0x00441194:  MOV ECX,0x5828d60   (NO 0x5828d58)
                 // Layout real del array: d5c=U0, d60=V0, d64=U1, d68=V1, ...
@@ -352,6 +363,7 @@ void __cdecl BMD__RenderMesh(void *bmd_obj, float meshIdx, int flags,
                     pfVar8  += 3;
                     pfVar10 += 2;
                 } while (iVar12 < mesh->NormalCount);
+                }
             }
 
             if ((bVar4 & 0x40) == 0x40) {
