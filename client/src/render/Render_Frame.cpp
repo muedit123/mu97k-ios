@@ -206,6 +206,7 @@
 //   TestFrustrum2D  → Frustum_IsVisible(x, y, z)   — world→screen cull check
 
 #include "stdafx.h"
+#include "render/ClickPin52.h"
 #include "ui/mobile/MobileTouchHUD.h"
 #include "ui/ChatListBox.h"
 #include "render/Gfx.h"
@@ -622,6 +623,7 @@ void Render_Scene3D(void)
     if (worldId != 10) {
         RenderTerrain('\0');                      // RenderTerrain(EditFlag=0) — tile mesh
     }
+    ClickPin52::Render();                         // Season 5.2 3D ground click-pin marker
     }
 #if defined(__ANDROID__)
     const DWORD dT1 = Platform::GetTimer().Ticks();

@@ -10,6 +10,7 @@
 #include "ui/MiniMap.h"
 #include "ui/EventTimer.h"
 #include "ui/MoveList.h"
+#include "render/ClickPin52.h"
 #include "ui/mobile/MobileTouchHUD.h"
 #include "ui/helper/MuHelper.h"
 #include "ui/helper/NewUIMuHelper.h"
@@ -1592,6 +1593,9 @@ void __cdecl Player_ProcessInput(void)
                             if ((char)ok != '\0') {
                                 AsCharacter(ent)->MovementType = 0;
                                 Combat_SendMovePathPacket(AsCharacter(ent), AsObject(ent));
+                                if (!MobileTouchHUD::Get().joyActive) {
+                                    ClickPin52::Spawn((float(TargetX) + 0.5f) * 100.0f, (float(TargetY) + 0.5f) * 100.0f);
+                                }
                                 goto end_tick_inc;
                             }
                         }
