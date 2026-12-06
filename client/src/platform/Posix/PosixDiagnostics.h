@@ -81,7 +81,7 @@ public:
 #endif
         }
         struct sigaction action{}; action.sa_handler = Handle;
-        ::sigemptyset(&action.sa_mask); action.sa_flags = SA_ONSTACK | SA_RESETHAND;
+        sigemptyset(&action.sa_mask); action.sa_flags = SA_ONSTACK | SA_RESETHAND;
         constexpr int signals[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT};
         struct sigaction previous[5]{};
         descriptor = fd;
