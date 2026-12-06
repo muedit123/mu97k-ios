@@ -13,6 +13,58 @@
 
 CMoveList gMoveList;
 namespace {
+#ifdef MU_MOBILE
+constexpr int RowsPerPage = 18; // 3 columns x 6 rows of large touch buttons
+struct MobileMoveLayout {
+    static constexpr int Cols = 3;
+    static constexpr int BtnW = 148, BtnH = 38;
+    static constexpr int GapX = 8, GapY = 8;
+    static constexpr int PadX = 14;
+    static constexpr int HeaderH = 34, FooterH = 40;
+    static constexpr int Width = PadX * 2 + Cols * BtnW + (Cols - 1) * GapX; // 488
+    static constexpr int X = (640 - Width) / 2;                              // 76 (dead center)
+    static constexpr int CloseTopW = 34, CloseTopH = 22;
+    static constexpr int FooterBtnH = 26;
+};
+struct MobileMoveBounds {
+    int x, y, w, h, gridRows, gridY, footerY;
+};
+MobileMoveBounds CalcMobileBounds(int countOnPage)
+{
+    const int gridRows = countOnPage > 0 ? (countOnPage + MobileMoveLayout::Cols - 1) / MobileMoveLayout::Cols : 1;
+    const int gridH = gridRows * MobileMoveLayout::BtnH + (gridRows - 1) * MobileMoveLayout::GapY;
+    const int h = MobileMoveLayout::HeaderH + gridH + MobileMoveLayout::FooterH + 10;
+    const int y = (480 - h) / 2;
+    return {
+        MobileMoveLayout::X, y, MobileMoveLayout::Width, h,
+        gridRows, y + MobileMoveLayout::HeaderH, y + MobileMoveLayout::HeaderH + gridH + 10
+    };
+}
+bool MobileInside(int x, int y, int w, int h)
+{
+    return Ui::Rect{x, y, w, h}.Contains((int)MouseX, (int)MouseY);
+}
+void MobileRect(int x, int y, int w, int h, float r, float g, float b, float a)
+{
+    EnableAlphaTest(true);
+    Gfx::Color4f(r, g, b, a);
+    GL_DrawRect((float)x, (float)y, (float)w, (float)h);
+    GL_ResetState();
+    Gfx::Color4f(1, 1, 1, 1);
+}
+void MobileBorder(int x, int y, int w, int h, float r, float g, float b, float a)
+{
+    MobileRect(x, y, w, 1, r, g, b, a);
+    MobileRect(x, y + h - 1, w, 1, r, g, b, a);
+    MobileRect(x, y, 1, h, r, g, b, a);
+    MobileRect(x + w - 1, y, 1, h, r, g, b, a);
+}
+void MobileText(int x, int y, const char* text, int width)
+{
+    RenderText(x, y, const_cast<char*>(text),
+        (int)(width * gWindow.GetWidth() / 640), 1, nullptr);
+}
+#else
 constexpr int RowsPerPage = 30;
 // DESVIACION: panel compacto de 180 unidades, con columnas y título centrados.
 struct MoveListLayout {
@@ -48,6 +100,7 @@ void Rect(int x, int y, int w, int h, float r, float g, float b, float a)
     // DLL MoveList.cpp: el texto no debe heredar el color del fondo o del hover.
     Gfx::Color4f(1, 1, 1, 1);
 }
+#endif
 }
 
 bool CMoveList::SetCatalog(const BYTE* records, int recordSize, int count)
@@ -172,6 +225,70 @@ void CMoveList::UpdateMouse()
     if (Blocked()) { m_Open = false; return; }
     if (!m_Open) return;
     const int rows = VisibleRows();
+#ifdef MU_MOBILE
+    const MobileMoveBounds b = CalcMobileBounds(rows);
+    const bool insidePanel = MobileInside(b.x, b.y, b.w, b.h);
+    UIState::CaptureMouseForUI();
+    const bool click = MouseLButtonPush != 0;
+    MouseLButton = 0;
+    MouseLButtonPush = 0;
+    MouseLButtonPop = 0;
+    if (!click) return;
+    // Tap outside modal closes it cleanly.
+    if (!insidePanel) { Toggle(); return; }
+    // Top-right X button
+    const int topCloseX = b.x + b.w - MobileMoveLayout::PadX - MobileMoveLayout::CloseTopW;
+    const int topCloseY = b.y + 6;
+    if (MobileInside(topCloseX, topCloseY, MobileMoveLayout::CloseTopW, MobileMoveLayout::CloseTopH)) {
+        Toggle();
+        return;
+    }
+    // Footer buttons (Prev / Close / Next)
+    const int contentW = b.w - 2 * MobileMoveLayout::PadX;
+    const int contentX = b.x + MobileMoveLayout::PadX;
+    const bool hasPages = m_Count > RowsPerPage;
+    if (hasPages) {
+        const int btnW = (contentW - 16) / 3;
+        if (MobileInside(contentX, b.footerY, btnW, MobileMoveLayout::FooterBtnH) && m_Page > 0) {
+            --m_Page;
+            PlayBuffer(25, 0, 0);
+            return;
+        }
+        if (MobileInside(contentX + btnW + 8, b.footerY, btnW, MobileMoveLayout::FooterBtnH)) {
+            Toggle();
+            return;
+        }
+        if (MobileInside(contentX + (btnW + 8) * 2, b.footerY, btnW, MobileMoveLayout::FooterBtnH) &&
+            (m_Page + 1) * RowsPerPage < m_Count) {
+            ++m_Page;
+            PlayBuffer(25, 0, 0);
+            return;
+        }
+    } else {
+        const int closeW = 140;
+        const int closeX = b.x + (b.w - closeW) / 2;
+        if (MobileInside(closeX, b.footerY, closeW, MobileMoveLayout::FooterBtnH)) {
+            Toggle();
+            return;
+        }
+    }
+    // Individual map buttons (3-column grid)
+    for (int i = 0; i < rows; ++i) {
+        const int col = i % MobileMoveLayout::Cols;
+        const int row = i / MobileMoveLayout::Cols;
+        const int bx = contentX + col * (MobileMoveLayout::BtnW + MobileMoveLayout::GapX);
+        const int by = b.gridY + row * (MobileMoveLayout::BtnH + MobileMoveLayout::GapY);
+        if (!MobileInside(bx, by, MobileMoveLayout::BtnW, MobileMoveLayout::BtnH)) continue;
+        const auto& map = m_Maps[m_Page * RowsPerPage + i];
+        if (!CheckMove(map)) return;
+        char command[64];
+        Platform::TextFormatSecure(command, "/move %s", map.MapName);
+        SendChat(command);
+        Toggle();
+        return;
+    }
+    return;
+#else
     if (!Inside(Layout::X, Layout::Y, Layout::Width, Layout::BaseHeight + rows * Layout::RowStep)) return;
     UIState::CaptureMouseForUI();
     const bool click = MouseLButtonPush != 0;
@@ -200,6 +317,7 @@ void CMoveList::UpdateMouse()
         Toggle();
         return;
     }
+#endif
 }
 
 void CMoveList::Render()
@@ -209,6 +327,139 @@ void CMoveList::Render()
     const DWORD color = m_dwTextColor, back = m_dwBackColor;
     HGDIOBJ font = gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_BOLD));
     m_dwBackColor = 0;
+#ifdef MU_MOBILE
+    const MobileMoveBounds b = CalcMobileBounds(rows);
+    const int contentX = b.x + MobileMoveLayout::PadX;
+    const int contentW = b.w - 2 * MobileMoveLayout::PadX;
+
+    // Dimmed full-screen backdrop
+    MobileRect(-400, 0, 1440, 480, 0.0f, 0.0f, 0.0f, 0.50f);
+    // Main centered MU-gold dark card
+    MobileRect(b.x, b.y, b.w, b.h, 0.06f, 0.08f, 0.13f, 0.94f);
+    MobileBorder(b.x, b.y, b.w, b.h, 0.80f, 0.64f, 0.28f, 0.95f);
+    // Title bar strip
+    MobileRect(b.x + 1, b.y + 1, b.w - 2, MobileMoveLayout::HeaderH - 4, 0.11f, 0.14f, 0.22f, 0.95f);
+    m_dwTextColor = 0xFF66D8FFu;
+    if (m_Count > RowsPerPage) {
+        const int totalPages = (m_Count + RowsPerPage - 1) / RowsPerPage;
+        char title[64];
+        Platform::TextFormatSecure(title, "%s (%d/%d)", gClientText.Get(ClientTextId::MoveTitle), m_Page + 1, totalPages);
+        MobileText(contentX, b.y + 10, title, contentW);
+    } else {
+        MobileText(contentX, b.y + 10, gClientText.Get(ClientTextId::MoveTitle), contentW);
+    }
+    // Top-right X close button
+    const int topCloseX = b.x + b.w - MobileMoveLayout::PadX - MobileMoveLayout::CloseTopW;
+    const int topCloseY = b.y + 6;
+    const bool topCloseHover = MobileInside(topCloseX, topCloseY, MobileMoveLayout::CloseTopW, MobileMoveLayout::CloseTopH);
+    MobileRect(topCloseX, topCloseY, MobileMoveLayout::CloseTopW, MobileMoveLayout::CloseTopH,
+               topCloseHover ? 0.88f : 0.65f, 0.14f, 0.14f, 0.95f);
+    MobileBorder(topCloseX, topCloseY, MobileMoveLayout::CloseTopW, MobileMoveLayout::CloseTopH, 0.95f, 0.55f, 0.55f, 0.9f);
+    m_dwTextColor = 0xFFFFFFFFu;
+    MobileText(topCloseX, topCloseY + 5, "X", MobileMoveLayout::CloseTopW);
+
+    if (!m_Count) {
+        gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_NORMAL));
+        m_dwTextColor = 0xFFFFFFFFu;
+        MobileText(contentX, b.gridY + 12,
+                   gClientText.Get(m_Received ? ClientTextId::MoveEmpty : ClientTextId::MoveWaiting),
+                   contentW);
+    }
+
+    // Individual map buttons in a 3-column grid
+    for (int i = 0; i < rows; ++i) {
+        const auto& map = m_Maps[m_Page * RowsPerPage + i];
+        const int col = i % MobileMoveLayout::Cols;
+        const int row = i / MobileMoveLayout::Cols;
+        const int bx = contentX + col * (MobileMoveLayout::BtnW + MobileMoveLayout::GapX);
+        const int by = b.gridY + row * (MobileMoveLayout::BtnH + MobileMoveLayout::GapY);
+        const bool canMove = CheckMove(map);
+        const bool hover = MobileInside(bx, by, MobileMoveLayout::BtnW, MobileMoveLayout::BtnH);
+
+        if (canMove) {
+            if (hover) {
+                MobileRect(bx, by, MobileMoveLayout::BtnW, MobileMoveLayout::BtnH, 0.36f, 0.28f, 0.10f, 0.96f);
+                MobileBorder(bx, by, MobileMoveLayout::BtnW, MobileMoveLayout::BtnH, 0.98f, 0.82f, 0.36f, 1.0f);
+            } else {
+                MobileRect(bx, by, MobileMoveLayout::BtnW, MobileMoveLayout::BtnH, 0.12f, 0.17f, 0.27f, 0.94f);
+                MobileBorder(bx, by, MobileMoveLayout::BtnW, MobileMoveLayout::BtnH, 0.42f, 0.56f, 0.78f, 0.85f);
+            }
+        } else {
+            MobileRect(bx, by, MobileMoveLayout::BtnW, MobileMoveLayout::BtnH, 0.20f, 0.08f, 0.09f, 0.88f);
+            MobileBorder(bx, by, MobileMoveLayout::BtnW, MobileMoveLayout::BtnH, 0.55f, 0.22f, 0.24f, 0.75f);
+        }
+
+        // Line 1: Bold map name
+        gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_BOLD));
+        m_dwTextColor = canMove ? (hover ? 0xFF66EEFFu : 0xFFFFFFFFu) : 0xFF7070CCu;
+        MobileText(bx + 4, by + 6, map.MapName, MobileMoveLayout::BtnW - 8);
+
+        // Line 2: Level + Zen (+ VIP star)
+        gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_NORMAL));
+        char sub[48];
+        const int minLevel = MinLevelFor(map);
+        if (minLevel == -1) {
+            Platform::TextFormatSecure(sub, "Lv ~  |  %lu Zen%s",
+                (unsigned long)map.Money, map.AccountLevel > 0 ? " *" : "");
+        } else {
+            Platform::TextFormatSecure(sub, "Lv %d  |  %lu Zen%s",
+                minLevel, (unsigned long)map.Money, map.AccountLevel > 0 ? " *" : "");
+        }
+        m_dwTextColor = canMove ? 0xFF88DDFFu : 0xFF555599u;
+        MobileText(bx + 4, by + 22, sub, MobileMoveLayout::BtnW - 8);
+    }
+
+    // Footer buttons
+    gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_BOLD));
+    m_dwTextColor = 0xFFFFFFFFu;
+    const bool hasPages = m_Count > RowsPerPage;
+    if (hasPages) {
+        const int btnW = (contentW - 16) / 3;
+        const bool canPrev = m_Page > 0;
+        const bool canNext = (m_Page + 1) * RowsPerPage < m_Count;
+        // Prev
+        const bool prevHover = canPrev && MobileInside(contentX, b.footerY, btnW, MobileMoveLayout::FooterBtnH);
+        MobileRect(contentX, b.footerY, btnW, MobileMoveLayout::FooterBtnH,
+                   canPrev ? (prevHover ? 0.28f : 0.18f) : 0.10f,
+                   canPrev ? (prevHover ? 0.42f : 0.28f) : 0.12f,
+                   canPrev ? (prevHover ? 0.62f : 0.44f) : 0.16f, 0.95f);
+        MobileBorder(contentX, b.footerY, btnW, MobileMoveLayout::FooterBtnH, 0.55f, 0.68f, 0.85f, canPrev ? 0.9f : 0.35f);
+        m_dwTextColor = canPrev ? 0xFFFFFFFFu : 0xFF666666u;
+        MobileText(contentX, b.footerY + 7, gClientText.Get(ClientTextId::PagePrevious), btnW);
+
+        // Close
+        const int closeX = contentX + btnW + 8;
+        const bool closeHover = MobileInside(closeX, b.footerY, btnW, MobileMoveLayout::FooterBtnH);
+        MobileRect(closeX, b.footerY, btnW, MobileMoveLayout::FooterBtnH, closeHover ? 0.88f : 0.68f, 0.14f, 0.14f, 0.95f);
+        MobileBorder(closeX, b.footerY, btnW, MobileMoveLayout::FooterBtnH, 0.95f, 0.55f, 0.55f, 0.9f);
+        m_dwTextColor = 0xFFFFFFFFu;
+        MobileText(closeX, b.footerY + 7, GlobalText[247], btnW);
+
+        // Next
+        const int nextX = contentX + (btnW + 8) * 2;
+        const bool nextHover = canNext && MobileInside(nextX, b.footerY, btnW, MobileMoveLayout::FooterBtnH);
+        MobileRect(nextX, b.footerY, btnW, MobileMoveLayout::FooterBtnH,
+                   canNext ? (nextHover ? 0.28f : 0.18f) : 0.10f,
+                   canNext ? (nextHover ? 0.42f : 0.28f) : 0.12f,
+                   canNext ? (nextHover ? 0.62f : 0.44f) : 0.16f, 0.95f);
+        MobileBorder(nextX, b.footerY, btnW, MobileMoveLayout::FooterBtnH, 0.55f, 0.68f, 0.85f, canNext ? 0.9f : 0.35f);
+        m_dwTextColor = canNext ? 0xFFFFFFFFu : 0xFF666666u;
+        MobileText(nextX, b.footerY + 7, gClientText.Get(ClientTextId::PageNext), btnW);
+    } else {
+        const int closeW = 140;
+        const int closeX = b.x + (b.w - closeW) / 2;
+        const bool closeHover = MobileInside(closeX, b.footerY, closeW, MobileMoveLayout::FooterBtnH);
+        MobileRect(closeX, b.footerY, closeW, MobileMoveLayout::FooterBtnH, closeHover ? 0.88f : 0.68f, 0.14f, 0.14f, 0.95f);
+        MobileBorder(closeX, b.footerY, closeW, MobileMoveLayout::FooterBtnH, 0.95f, 0.55f, 0.55f, 0.9f);
+        m_dwTextColor = 0xFFFFFFFFu;
+        MobileText(closeX, b.footerY + 7, GlobalText[247], closeW);
+    }
+
+    gFont.SelectFont(gFont.GetTextDC(), font);
+    m_dwTextColor = color;
+    m_dwBackColor = back;
+    Gfx::Color4f(1, 1, 1, 1);
+#else
     Rect(Layout::X, Layout::Y, Layout::Width, Layout::BaseHeight + rows * Layout::RowStep, 0, 0, 0, .8f);
     m_dwTextColor = 0xFF1ACCFFu;
     Text(Layout::ContentX, Layout::TitleY, gClientText.Get(ClientTextId::MoveTitle), Layout::ContentWidth);
@@ -251,4 +502,5 @@ void CMoveList::Render()
     m_dwTextColor = color;
     m_dwBackColor = back;
     Gfx::Color4f(1, 1, 1, 1);
+#endif
 }
