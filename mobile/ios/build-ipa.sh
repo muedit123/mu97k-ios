@@ -100,6 +100,7 @@ chmod +x "${STAGE_DIR}/Payload/Mu97k.app/main"
 file "${STAGE_DIR}/Payload/Mu97k.app/main" || true
 
 mkdir -p "$(dirname "${OUTPUT_IPA}")"
+OUTPUT_IPA="$(cd "$(dirname "${OUTPUT_IPA}")" && pwd)/$(basename "${OUTPUT_IPA}")"
 rm -f "${OUTPUT_IPA}"
 (cd "${STAGE_DIR}" && zip -qry "${OUTPUT_IPA}" Payload)
 
