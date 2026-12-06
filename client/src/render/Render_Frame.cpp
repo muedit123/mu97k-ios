@@ -494,6 +494,16 @@ void Render_GameFrame(void)
 //   Mouse_UpdateHoverTargets  → EntityInfo_Overlay / CharPreview
 // (Funciones helper ya declaradas en functions.h via stdafx.h)
 
+#if defined(__ANDROID__)
+extern "C" {
+    unsigned g_MobileDiagTerMs = 0;
+    unsigned g_MobileDiagObjMs = 0;
+    unsigned g_MobileDiagChrMs = 0;
+    unsigned g_MobileDiagFxMs  = 0;
+    unsigned g_MobileDiagUiMs  = 0;
+}
+#endif
+
 void Render_Scene3D(void)
 {
     // ── DIAG: log every frame entry to track in-game render flow
@@ -605,11 +615,18 @@ void Render_Scene3D(void)
 
     // ── 6. 3D render passes ──────────────────────────────────────────────────
     // RenderTerrain dibuja la malla de tiles del terreno.
+#if defined(__ANDROID__)
+    const DWORD dT0 = Platform::GetTimer().Ticks();
+#endif
     { RenderProfile::Scope measured(RenderProfile::Pass::Terrain);
     if (worldId != 10) {
         RenderTerrain('\0');                      // RenderTerrain(EditFlag=0) — tile mesh
     }
     }
+#if defined(__ANDROID__)
+    const DWORD dT1 = Platform::GetTimer().Ticks();
+    g_MobileDiagTerMs = (unsigned)(dT1 - dT0);
+#endif
     { RenderProfile::Scope measured(RenderProfile::Pass::Objects);
     Gfx::SetMapObjects(true);
     Terrain_Render();                              // Terrain_Render — UNCONDICIONAL en IDA (object walker)
@@ -634,6 +651,10 @@ void Render_Scene3D(void)
     // Particle_Render (FUN_0046BE40) — IDA Game_RenderTick:113. Itera el effect
     // pool y renderiza partículas (gate sparks, magic glow, etc).
     }
+#if defined(__ANDROID__)
+    const DWORD dT2 = Platform::GetTimer().Ticks();
+    g_MobileDiagObjMs = (unsigned)(dT2 - dT1);
+#endif
     { RenderProfile::Scope measured(RenderProfile::Pass::Effects);
     Particle_RenderAll();                         // particle system draw
 #ifdef MU_MOBILE
@@ -641,9 +662,16 @@ void Render_Scene3D(void)
 #endif
     RenderBoids();                              // RenderBoids (decoration animals)
     }
+#if defined(__ANDROID__)
+    const DWORD dT3 = Platform::GetTimer().Ticks();
+#endif
     { RenderProfile::Scope measured(RenderProfile::Pass::Characters);
     Entity_RenderAll_3D();
     }
+#if defined(__ANDROID__)
+    const DWORD dT4 = Platform::GetTimer().Ticks();
+    g_MobileDiagChrMs = (unsigned)(dT4 - dT3);
+#endif
     { RenderProfile::Scope measured(RenderProfile::Pass::Effects);
     // Picking de editor y avances del agua preparados en SIM.
     if (!topView) {                              // if (!CameraTopViewEnable) Entity_Render()
@@ -742,6 +770,10 @@ void Render_Scene3D(void)
     Gfx::PostProcess(gUserSettings.GetAntialiasing(), gUserSettings.SharpnessAmount());
 
     // ── 7. 2D HUD ─────────────────────────────────────────────────────────────
+#if defined(__ANDROID__)
+    const DWORD dT5 = Platform::GetTimer().Ticks();
+    g_MobileDiagFxMs = (unsigned)((dT3 - dT2) + (dT5 - dT4));
+#endif
     { RenderProfile::Scope measured(RenderProfile::Pass::UI);
     GL_Begin2D();                              // BeginBitmap (Ortho2D)
 
@@ -772,4 +804,7 @@ void Render_Scene3D(void)
     GL_End2D();                              // EndBitmap
     GL_EndOpenGL();                              // EndOpengl
     }
+#if defined(__ANDROID__)
+    g_MobileDiagUiMs = (unsigned)(Platform::GetTimer().Ticks() - dT5);
+#endif
 }

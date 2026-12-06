@@ -53,6 +53,7 @@ extern "C" void Input_EndMobileSimTick(void);
 extern "C" void BufferedDrawGL_GetDiag(unsigned* outProgram, unsigned* outDraws, unsigned* outErr);
 #if defined(__ANDROID__)
 extern "C" void SendAndroidDiagQuery(const char* query);
+extern "C" unsigned g_MobileDiagTerMs, g_MobileDiagObjMs, g_MobileDiagChrMs, g_MobileDiagFxMs, g_MobileDiagUiMs;
 #endif
 #endif
 #include "platform/IFileSystem.h"
@@ -150,7 +151,7 @@ void __cdecl Game_MainLoop(HDC param_1)
     int simulationSteps=0;
     { RenderProfile::Scope measured(RenderProfile::Pass::Simulation);
 #ifdef MU_MOBILE
-    constexpr int kMaxSimSteps = 2;
+    constexpr int kMaxSimSteps = 1;
 #else
     constexpr int kMaxSimSteps = 5;
 #endif
@@ -304,7 +305,7 @@ void __cdecl Game_MainLoop(HDC param_1)
         crt_sprintf(tickBuf, (const char*)&DAT_00561b04);
     }
 #ifdef MU_MOBILE
-    if (TimeRemain > 80) TimeRemain = 80;
+    if (TimeRemain > 40) TimeRemain = 40;
 #endif
 
     }
@@ -495,16 +496,19 @@ void __cdecl Game_MainLoop(HDC param_1)
         static int s_inGameFrames = 0;
         ++s_diagFrames;
         if (SceneFlag == 5) ++s_inGameFrames;
-        if (s_diagFrames == 90 || s_inGameFrames == 45) {
+        if (s_diagFrames == 90 || s_inGameFrames == 45 || (SceneFlag == 5 && s_inGameFrames > 45 && (s_inGameFrames % 180) == 0)) {
             unsigned prog = 0, draws = 0, glErr = 0;
             BufferedDrawGL_GetDiag(&prog, &draws, &glErr);
-            char q[320];
+            char q[384];
             std::snprintf(q, sizeof(q),
-                "/diag?f=%d&scene=%d&fps=%.1f&steps=%d&sim=%u&tick=%u&prep=%u&snap=%u&sceneMs=%u&beg=%u&end=%u&swapMs=%u&draws=%u&err=%u",
+                "/diag?f=%d&scene=%d&fps=%.1f&steps=%d&sim=%u&tick=%u&prep=%u&snap=%u&sceneMs=%u&ter=%u&obj=%u&chr=%u&fx=%u&ui=%u&vis=%d&beg=%u&end=%u&swapMs=%u&draws=%u&err=%u",
                 SceneFlag == 5 ? s_inGameFrames : s_diagFrames, (int)SceneFlag, (double)FPS,
                 simulationSteps,
                 (unsigned)(diagT1 - diagT0), (unsigned)diagTickMs, (unsigned)diagPrepMs, (unsigned)diagSnapMs,
-                (unsigned)(diagT2 - diagT1), (unsigned)diagBegMs, (unsigned)diagEndMs, (unsigned)(diagT3 - diagT2),
+                (unsigned)(diagT2 - diagT1),
+                g_MobileDiagTerMs, g_MobileDiagObjMs, g_MobileDiagChrMs, g_MobileDiagFxMs, g_MobileDiagUiMs,
+                (int)DAT_07abf5d4,
+                (unsigned)diagBegMs, (unsigned)diagEndMs, (unsigned)(diagT3 - diagT2),
                 draws, glErr);
             SendAndroidDiagQuery(q);
         }

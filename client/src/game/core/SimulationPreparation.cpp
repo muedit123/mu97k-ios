@@ -137,9 +137,15 @@ void PrepareCharacter(CHARACTER &c) {
     MoltSilhouette_Tick(AsObject(&c), model,
         o.EnableBoneMatrix ? (float *)o.BoneMatrices : (float *)g_BoneScratch, 1);
     MaterialVisuals_TickObjectDraw(&o);
-    CharacterCloth_Tick(&c);
     const int slot = (int)(((uintptr_t)&c - (uintptr_t)CharactersClient) / sizeof(CHARACTER));
     const bool hero = (void *)&c == (void *)Hero && SceneFlag == 5;
+#ifdef MU_MOBILE
+    if (hero || DAT_07abf5d4 <= 6) {
+        CharacterCloth_Tick(&c);
+    }
+#else
+    CharacterCloth_Tick(&c);
+#endif
     const int highlighted = !hero && (slot == SelectedCharacter || slot == SelectedNpc);
     CharacterEffectScratch effects;
     Equipment_BeginCharacter(&c);
@@ -210,7 +216,32 @@ void Simulation_PrepareStep()
     Terrain_TickRenderWater();
     Terrain_PrepareSimulation();
     if (SceneFlag == 5) Particle_PrepareRender();
+#ifdef MU_MOBILE
+    if (DAT_07abf5d4 <= 4)
+#endif
     Fauna_TickSprites();
+#ifdef MU_MOBILE
+    if (SceneFlag == 5 && Hero) {
+        const float hx = AsObject(Hero)->Position[0];
+        const float hy = AsObject(Hero)->Position[1];
+        constexpr float kMobilePrepDistSq = 1550.0f * 1550.0f;
+        int preparedCrowd = 0;
+        for (int slot = 0; slot < 400; ++slot) {
+            CHARACTER &c = ((CHARACTER *)CharactersClient)[slot];
+            const OBJECT &o = c.Object;
+            const bool isHero = ((void *)&c == (void *)Hero);
+            if (!o.Live || (!o.Visible && !isHero)) continue;
+            if (!isHero) {
+                const bool prio = (slot == SelectedCharacter || slot == SelectedNpc);
+                const float dx = o.Position[0] - hx;
+                const float dy = o.Position[1] - hy;
+                if (!prio && (dx * dx + dy * dy > kMobilePrepDistSq || preparedCrowd >= 24)) continue;
+                ++preparedCrowd;
+            }
+            PrepareCharacter(c);
+        }
+    } else
+#endif
     for (int slot = 0; slot < 400; ++slot) {
         CHARACTER &c = ((CHARACTER *)CharactersClient)[slot];
         const OBJECT &o = c.Object;
@@ -235,8 +266,16 @@ void Simulation_PrepareStep()
     PrepareItems();
     // DESVIACION: selección una vez tras cada paso, también al recuperar
     // demoras. El input siguiente consume estos targets con la latencia previa.
+#ifdef MU_MOBILE
+    // Mobile already runs Mouse_UpdateHoverTargets() immediately on 1st tap;
+    // throttle idle hover raycasts when no finger is down to save CPU.
+    if ((SceneFlag == 5 && (MouseLButtonPush != 0 || MouseRButtonPush != 0 || (MoveSceneFrame & 3) == 0)) ||
+        (SceneFlag == 4 && DAT_005616b0 == -1))
+        Mouse_UpdateHoverTargets();
+#else
     if (SceneFlag == 5 || (SceneFlag == 4 && DAT_005616b0 == -1))
         Mouse_UpdateHoverTargets();
+#endif
 }
 
 void Simulation_RestorePickingCamera()
