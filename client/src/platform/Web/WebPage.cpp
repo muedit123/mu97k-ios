@@ -34,6 +34,24 @@ EM_JS(double, mu_page_pixel_ratio, (), { return window.devicePixelRatio || 1; })
 // pasar cuadros del navegador hasta cumplirlo (2 ms de margen: los cuadros
 // no llegan exactos).
 EM_ASYNC_JS(void, mu_wait_frame, (double minMs), {
+    if (document.hidden) {
+        if (!Module.muBgWorker && typeof Worker !== 'undefined') {
+            try {
+                const blob = new Blob(['onmessage=function(){setTimeout(function(){postMessage(0);},40);}'], { type: 'application/javascript' });
+                Module.muBgWorker = new Worker(URL.createObjectURL(blob));
+            } catch (e) {}
+        }
+        if (Module.muBgWorker) {
+            await new Promise((resolve) => {
+                Module.muBgWorker.onmessage = () => resolve();
+                Module.muBgWorker.postMessage(0);
+            });
+        } else {
+            await new Promise((resolve) => setTimeout(resolve, 40));
+        }
+        Module.muNextFrame = performance.now();
+        return;
+    }
     const wait = () => new Promise((resolve) => {
         let frame = 0, timer = 0;
         frame = requestAnimationFrame(() => { clearTimeout(timer); resolve(); });
