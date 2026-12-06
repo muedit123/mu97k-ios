@@ -29,7 +29,11 @@ extern void __cdecl HashTable_Insert(void *ctx, void *obj, void *key);
 // (ZzzObject.cpp: CollisionRange -300 para estructuras).  Verificado contra IDA:
 // el cull -30 es 1:1 con el 0.97k; esto es una desviación deliberada alineada a
 // la cámara final, NO un fix de bug del port.
+#ifdef MU_MOBILE
+static const float OBJECT_CULL_EXTRA_MARGIN = 45.0f;    // Mobile: tighter frustum margin cuts 50%+ off-screen props
+#else
 static const float OBJECT_CULL_EXTRA_MARGIN = 270.0f;   // -30 - 270 = Range ≈ -300
+#endif
 
 static void Terrain_ProcessObjects(bool simulation)
 {
@@ -57,9 +61,17 @@ static void Terrain_ProcessObjects(bool simulation)
                 char *entity = static_cast<char*>(chunk_ptr->Head);
                 Platform::RunValidatedOperation([&]() {
                     int chunkIter = 0;
+#ifdef MU_MOBILE
+                    const bool mobileDistCull = (SceneFlag == 5 && Hero != nullptr);
+                    const float mobileHeroX = mobileDistCull ? AsObject(Hero)->Position[0] : 0.0f;
+                    const float mobileHeroY = mobileDistCull ? AsObject(Hero)->Position[1] : 0.0f;
+                    constexpr float kMobileMaxObjDistSq = 1350.0f * 1350.0f;
+                    while (entity != nullptr && chunkIter++ < 4096)
+#else
                     while (entity != nullptr &&
                            chunkIter++ < 4096 &&
                            SceneObjects::Contains(entity))
+#endif
                     {
                         if (*entity == '\0' || !Models ||
                             *(short*)(entity + 2) < 0 || *(short*)(entity + 2) >= ResourceTables::ModelCount())
@@ -74,6 +86,17 @@ static void Terrain_ProcessObjects(bool simulation)
                             continue;
                         }
 
+#ifdef MU_MOBILE
+                        if (mobileDistCull) {
+                            const float mdx = *(float*)(entity + 0x10) - mobileHeroX;
+                            const float mdy = *(float*)(entity + 0x14) - mobileHeroY;
+                            if (mdx * mdx + mdy * mdy > kMobileMaxObjDistSq) {
+                                if (simulation) AsObject(entity)->Visible = 0;
+                                entity = reinterpret_cast<char*>(AsObject(entity)->SceneNext);
+                                continue;
+                            }
+                        }
+#endif
                         float ex = *(float*)(entity + 0x10) * 0.01f;
                         float ey = *(float*)(entity + 0x14) * 0.01f;
                         // Range = z_offset + CollisionRange(obj[+0xD0]) - margen ampliado
@@ -96,7 +119,9 @@ static void Terrain_ProcessObjects(bool simulation)
 
                                 WorldEffects_Tick((intptr_t)entity);
                             } else {
+#ifndef MU_MOBILE
                                 RenderDerivedState_SaveObject(entity);
+#endif
                                 Entity_PrepareRender((unsigned char*)entity, 0, 0, '\0');
                                 WorldEffects_Draw(AsObject(entity));
                             }

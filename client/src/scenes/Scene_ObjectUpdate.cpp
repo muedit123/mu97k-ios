@@ -171,6 +171,7 @@ void __stdcall MoveObjects(void) {
 
             Platform::RunValidatedOperation([&]() {
             if (bucketFlag == '\0') {
+#ifndef MU_MOBILE
                 // Static objects: just animate, don't render-update
                 pcVar6 = static_cast<char*>(puVar4->Head);
                 while (pcVar6 != NULL && SceneObjects::Contains(pcVar6) &&
@@ -181,6 +182,7 @@ void __stdcall MoveObjects(void) {
                     FieldAs(pcVar6, AsObject(pcVar6)->Visible) = '\0';
                     pcVar6 = reinterpret_cast<char*>(AsObject(pcVar6)->SceneNext);
                 }
+#endif
             }
             else {
                 // Dynamic objects: render-update + animate

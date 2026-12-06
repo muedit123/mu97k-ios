@@ -151,7 +151,7 @@ void __cdecl Game_MainLoop(HDC param_1)
     int simulationSteps=0;
     { RenderProfile::Scope measured(RenderProfile::Pass::Simulation);
 #ifdef MU_MOBILE
-    constexpr int kMaxSimSteps = 1;
+    constexpr int kMaxSimSteps = 2;
 #else
     constexpr int kMaxSimSteps = 5;
 #endif
@@ -277,7 +277,16 @@ void __cdecl Game_MainLoop(HDC param_1)
         const DWORD tPrep0 = Platform::GetTimer().Ticks();
         diagTickMs += (tPrep0 - tTick0);
 #endif
+#ifdef MU_MOBILE
+        // Only run Simulation_PrepareStep on the FINAL sim step of this frame so a 2-step
+        // catch-up never wastes CPU preparing bones/visibility twice while keeping real-time 25Hz speed.
+        const bool isLastSimStep = ((TimeRemain - 0x28) <= 0x27) || (simulationSteps >= kMaxSimSteps);
+        if (isLastSimStep) {
+            Simulation_PrepareStep();
+        }
+#else
         Simulation_PrepareStep();
+#endif
         Chat_TickPresentation();
         MaterialVisuals_TickUi();
         HUD_TickGridPresentation();
@@ -305,7 +314,7 @@ void __cdecl Game_MainLoop(HDC param_1)
         crt_sprintf(tickBuf, (const char*)&DAT_00561b04);
     }
 #ifdef MU_MOBILE
-    if (TimeRemain > 40) TimeRemain = 40;
+    if (TimeRemain > 80) TimeRemain = 80;
 #endif
 
     }

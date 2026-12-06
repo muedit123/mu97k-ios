@@ -53,6 +53,11 @@ int WorldEffects_AddSprite(unsigned short type, float *position, float scale,
 }
 
 void WorldEffects_Tick(intptr_t entity) {
+#ifdef MU_MOBILE
+    // Mobile: in-game static map objects (200+ trees/rocks/walls) rarely emit sprites;
+    // running 9.6 KB memset + full bone animation + unordered_map per static prop eats ~10ms/tick.
+    if (SceneFlag == 5) return;
+#endif
     void *object = (void *)entity;
     if (!SceneObjects::Contains(object) || !AsObject(entity)->Live) return;
     if (frames.find(object) != frames.end()) return;
@@ -79,6 +84,9 @@ void WorldEffects_Tick(intptr_t entity) {
 }
 
 void WorldEffects_Draw(const OBJECT* entity) {
+#ifdef MU_MOBILE
+    if (SceneFlag == 5) return;
+#endif
     const void *object = entity;
     // Validar registro/generación antes de leer la dirección: puede haberse
     // liberado o reutilizado entre la publicación SIM y esta pasada.
