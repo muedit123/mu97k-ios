@@ -14,6 +14,12 @@ using INT = std::int32_t;
 using UINT = std::uint32_t;
 using SHORT = std::int16_t;
 using USHORT = std::uint16_t;
+#ifdef __EMSCRIPTEN__
+using u_char = unsigned char;
+using u_short = unsigned short;
+using u_int = unsigned int;
+using u_long = unsigned long;
+#endif
 using CHAR = char;
 using WCHAR = std::uint16_t;
 using FLOAT = float;
