@@ -567,13 +567,15 @@ void NetRecv_1E(BYTE* Msg, int Size, BYTE hdr, BYTE sub, bool bEncrypted)
     BYTE* entityBase = (BYTE*)(uintptr_t)CharactersClient;
     for (int slotIndex = 0; slotIndex < 400; ++slotIndex) {
         BYTE* candidate = entityBase + slotIndex * CHARACTER_STRIDE;
-        if (AsCharacter(candidate)->Key == casterKey) {
+        if (AsObject(candidate)->Live != '\0' && AsCharacter(candidate)->Key == casterKey) {
             caster = candidate;
             break;
         }
     }
     if (!caster) return;
 
+    const BYTE prevSkill = AsCharacter(caster)->Skill;
+    const BYTE prevStage = AsCharacter(caster)->SkillStage;
     const BYTE skill = Msg[3];
     // ReceiveMagicContinue @ 0042CD10 stores the received skill
     // en c+770 antes de armar c+757. CharacterAnimation después
@@ -595,32 +597,38 @@ void NetRecv_1E(BYTE* Msg, int Size, BYTE hdr, BYTE sub, bool bEncrypted)
     // trae `dir` = Angle[2] * 256/360 del que castea (Msg[8]; x,y es su casilla).
     AsObject(caster)->Angle[2] = (float)Msg[8] * (360.0f / 256.0f);
 
-    if (*(WORD *)&AsCharacter(caster)->Object.Type == 390) {
-        switch (skill) {
-        case 10: SetAction(AsObject(caster), 90); break;
-        case 12: SetAction(AsObject(caster), 88); break;
-        case 14: SetAction(AsObject(caster), 89); break;
-        case 24:
-        case 52: SetPlayerAttack(AsCharacter(caster), 0, 0, 0); break;
-        case 41:
-        case 55: SetAction(AsObject(caster), 61); break;
-        case 42: SetAction(AsObject(caster), 62); break;
-        case 43: SetAction(AsObject(caster), 67); break;
-        case 47: SetAction(AsObject(caster), 66); break;
-        case 56: SetAction(AsObject(caster), 81); break;
-        default: SetPlayerMagic(AsCharacter(caster)); break;
+    // Avoid cancelling an in-progress remote duration skill before it reaches its visual
+    // trigger stage (happens whenever the remote player casts faster than local attack speed
+    // or when multiple 0x1E packets arrive in a burst on WebSocket).
+    const bool midSameSkill = (prevSkill == skill && prevStage > 0 && prevStage < 15);
+    if (!midSameSkill) {
+        if (*(WORD *)&AsCharacter(caster)->Object.Type == 390) {
+            switch (skill) {
+            case 10: SetAction(AsObject(caster), 90); break;
+            case 12: SetAction(AsObject(caster), 88); break;
+            case 14: SetAction(AsObject(caster), 89); break;
+            case 24:
+            case 52: SetPlayerAttack(AsCharacter(caster), 0, 0, 0); break;
+            case 41:
+            case 55: SetAction(AsObject(caster), 61); break;
+            case 42: SetAction(AsObject(caster), 62); break;
+            case 43: SetAction(AsObject(caster), 67); break;
+            case 47: SetAction(AsObject(caster), 66); break;
+            case 56: SetAction(AsObject(caster), 81); break;
+            default: SetPlayerMagic(AsCharacter(caster)); break;
+            }
+        } else {
+            SetPlayerAttack(AsCharacter(caster), 0, 0, 0);
         }
-    } else {
-        SetPlayerAttack(AsCharacter(caster), 0, 0, 0);
+        *(DWORD *)&AsCharacter(caster)->Object.AnimationFrame = 0;
+        AsCharacter(caster)->SkillStage = 1;
+        // DESVIACION: Triple Shot de otro jugador dispara ya. El modelo 390 anima
+        // con la velocidad de ataque del héroe local; si es más lenta que la del
+        // que tira, el 0x1E siguiente resetea la etapa antes del frame 5 y sólo
+        // sale una de cada varias tandas de flechas.
+        if (skill == 24 && *(WORD *)&AsCharacter(caster)->Object.Type == 390)
+            AsCharacter(caster)->SkillStage = 15;
     }
-    *(DWORD *)&AsCharacter(caster)->Object.AnimationFrame = 0;
-    AsCharacter(caster)->SkillStage = 1;
-    // DESVIACION: Triple Shot de otro jugador dispara ya. El modelo 390 anima
-    // con la velocidad de ataque del héroe local; si es más lenta que la del
-    // que tira, el 0x1E siguiente resetea la etapa antes del frame 5 y sólo
-    // sale una de cada varias tandas de flechas.
-    if (skill == 24 && *(WORD *)&AsCharacter(caster)->Object.Type == 390)
-        AsCharacter(caster)->SkillStage = 15;
     *(WORD *)&AsCharacter(caster)->TargetCharacter = 0xFFFF;
     AsCharacter(caster)->AttackFlag = 0;
 }
