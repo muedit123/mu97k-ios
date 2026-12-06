@@ -13,9 +13,18 @@
 #include "functions.h"
 #include <emscripten.h>
 
-// Con la pestaña oculta el documento puede medir 0: se usa la ventana.
-EM_JS(int, mu_page_width, (), { return (document.documentElement.clientWidth || innerWidth) | 0; });
-EM_JS(int, mu_page_height, (), { return (document.documentElement.clientHeight || innerHeight) | 0; });
+// Read #canvas CSS size first so 4:3 classic mode (html.ratio43) reports exact 4:3
+// dimensions (gWindow.IsWide() == false) instead of the browser's full 16:9 viewport.
+EM_JS(int, mu_page_width, (), {
+    const c = document.getElementById('canvas');
+    const w = (c && c.clientWidth) ? c.clientWidth : (document.documentElement.clientWidth || innerWidth);
+    return w | 0;
+});
+EM_JS(int, mu_page_height, (), {
+    const c = document.getElementById('canvas');
+    const h = (c && c.clientHeight) ? c.clientHeight : (document.documentElement.clientHeight || innerHeight);
+    return h | 0;
+});
 // Píxeles de pantalla por píxel CSS: 2 o 3 en un celular, más de 1 en un
 // monitor con escala.
 EM_JS(double, mu_page_pixel_ratio, (), { return window.devicePixelRatio || 1; });

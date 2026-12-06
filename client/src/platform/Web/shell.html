@@ -1,15 +1,22 @@
 <!doctype html>
-<html lang="es">
+<html lang="vi">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=overlays-content">
 <title>Mu Online</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  html.ratio43 { width: min(100vw, 133.3333vh); margin: 0 auto; background: #000; }
   /* El canvas ocupa siempre toda la página; el juego dibuja a su resolución
      (Opciones, o la de la página) y el navegador lo estira.  SDL escala el
      mouse con la relación entre las dos (canvas con tamaño por CSS). */
   #canvas { display: block; width: 100vw; height: 100vh; outline: none; touch-action: none; }
+  html.ratio43 #canvas { width: 100%; height: 100vh; }
+  #ratio43btn { position: fixed; right: 122px; top: 8px; z-index: 2; padding: 4px 10px;
+                font: 12px sans-serif; color: #c8b27a; background: rgba(0,0,0,.6);
+                border: 1px solid #5a4a2a; border-radius: 3px; cursor: pointer; opacity: .55; }
+  #ratio43btn:hover { opacity: 1; }
+  body.menu #ratio43btn, body.touch #ratio43btn { display: none; }
   #status { position: fixed; left: 0; right: 0; bottom: 24px; text-align: center;
             font: 14px sans-serif; color: #c8b27a; pointer-events: none; }
   #fullscreen { position: fixed; right: 8px; top: 8px; z-index: 2; padding: 4px 10px;
@@ -155,15 +162,16 @@
 <body class="menu">
 <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
 <div id="status"></div>
-<button id="fullscreen" title="Pantalla completa: el juego recibe todas las teclas (Ctrl+número, Ctrl+W...)">Pantalla completa</button>
+<button id="ratio43btn" title="Chuyển nhanh giữa khung hình 4:3 cổ điển (giống PC) và 16:9 rộng">4:3</button>
+<button id="fullscreen" title="Toàn màn hình: game nhận đầy đủ phím tắt (Ctrl+số, Ctrl+W...)">Toàn màn hình</button>
 <div id="menu">
   <div class="panel">
     <h1>MU Online</h1>
-    <p class="sub">Elegí las opciones mientras se prepara el juego</p>
+    <p class="sub">Chọn cài đặt trong lúc trò chơi đang chuẩn bị</p>
     <div id="options"></div>
     <div class="progress"><div id="bar"></div></div>
-    <div class="note" id="note">Cargando…</div>
-    <button id="play" disabled>Jugar</button>
+    <div class="note" id="note">Đang tải…</div>
+    <button id="play" disabled>Vào Game</button>
   </div>
 </div>
 <svg id="touchdefs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -172,13 +180,13 @@
 <div id="touch"></div>
 <div id="joy"><i></i></div>
 <div id="ring">
-  <button id="cast" style="left:56%;top:56%" title="Lanzar el skill elegido al monstruo más cercano"></button>
+  <button id="cast" style="left:56%;top:56%" title="Tung kỹ năng đang chọn vào quái gần nhất"></button>
   <button data-slot="0" style="left:26.5%;top:85%"></button>
   <button data-slot="1" style="left:14.5%;top:56%"></button>
   <button data-slot="2" style="left:26.5%;top:26.5%"></button>
   <button data-slot="3" style="left:56%;top:14.5%"></button>
   <button data-slot="4" style="left:85%;top:26.5%"></button>
-  <button id="basic" style="left:89%;top:89%" data-icon="Attack02" title="Golpe básico"></button>
+  <button id="basic" style="left:89%;top:89%" data-icon="Attack02" title="Đánh thường"></button>
 </div>
 <div id="hud">
   <div id="hudinfo"></div>
@@ -191,33 +199,33 @@
   <div id="hudexp"><i></i></div>
 </div>
 <div id="tbar">
-  <button class="game" data-icon="Inventory" data-key="KeyV" title="Inventario">Bolso</button>
-  <button class="game" data-icon="Character" data-key="KeyC" title="Personaje">Pj</button>
-  <button class="game" data-icon="Skill" id="skillsbtn" title="Elegir skill">Skills</button>
-  <button class="game" data-icon="Party" id="socialbtn" title="Party, guild y trade">Social</button>
-  <button class="game" data-icon="Moves" data-key="KeyM" title="Menú de mapas">Mapas</button>
-  <button class="game" data-icon="Events" data-key="KeyH" title="Horarios de eventos">Eventos</button>
-  <button id="keyboard" data-icon="Chat" title="Abre el teclado del celular">Chat</button>
-  <button data-key="Escape" data-icon="Settings" title="Menú del juego">Menú</button>
+  <button class="game" data-icon="Inventory" data-key="KeyV" title="Túi đồ">Túi</button>
+  <button class="game" data-icon="Character" data-key="KeyC" title="Nhân vật">NV</button>
+  <button class="game" data-icon="Skill" id="skillsbtn" title="Chọn kỹ năng">Skills</button>
+  <button class="game" data-icon="Party" id="socialbtn" title="Nhóm, Hội và Giao dịch">Social</button>
+  <button class="game" data-icon="Moves" data-key="KeyM" title="Di chuyển bản đồ">Bản đồ</button>
+  <button class="game" data-icon="Events" data-key="KeyH" title="Lịch sự kiện">Sự kiện</button>
+  <button id="keyboard" data-icon="Chat" title="Mở bàn phím điện thoại">Chat</button>
+  <button data-key="Escape" data-icon="Settings" title="Menu game">Menu</button>
 </div>
-<button id="padtoggle" data-icon="Menu" title="Mostrar u ocultar los botones">⋯</button>
+<button id="padtoggle" data-icon="Menu" title="Hiện / ẩn các nút">⋯</button>
 <div id="social">
-  <button data-command="/party" data-icon="Party" data-label="1">Invitar a party</button>
-  <button data-command="/trade" data-icon="Change" data-label="1">Tradear</button>
-  <button data-command="/guild" data-icon="Guild" data-label="1">Invitar a guild</button>
-  <button data-tap="KeyP">Ver party</button>
-  <button data-tap="KeyG">Ver guild</button>
+  <button data-command="/party" data-icon="Party" data-label="1">Mời vào nhóm (Party)</button>
+  <button data-command="/trade" data-icon="Change" data-label="1">Giao dịch (Trade)</button>
+  <button data-command="/guild" data-icon="Guild" data-label="1">Mời vào hội (Guild)</button>
+  <button data-tap="KeyP">Xem nhóm</button>
+  <button data-tap="KeyG">Xem hội</button>
 </div>
 <div id="toast"></div>
 <div id="skillpick"><span id="skillhint"></span><div class="grid"></div></div>
 <div id="textbar">
   <input id="textin" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">
-  <button id="textmask" title="Ocultar lo que se escribe (contraseñas)">***</button>
-  <button id="texttab" title="Pasar al campo siguiente">Tab</button>
+  <button id="textmask" title="Ẩn chữ đang nhập (mật khẩu)">***</button>
+  <button id="texttab" title="Chuyển sang ô tiếp theo">Tab</button>
   <button id="textenter" title="Enter">Enter</button>
-  <button id="textclose" title="Cerrar el teclado">X</button>
+  <button id="textclose" title="Đóng bàn phím">X</button>
 </div>
-<div id="rotate">Girá el celular: el juego se ve acostado.</div>
+<div id="rotate">Hãy xoay ngang điện thoại để chơi game.</div>
 <script>
 // Táctil o no: lo decide la página una vez y se lo pasa al cliente (--mobile).
 // No alcanza con el user agent: una notebook táctil o una tablet con teclado
@@ -263,6 +271,16 @@ window.muSetFullscreen = async (on) => {
   }
   document.getElementById('canvas').focus();
 };
+window.muSetRatio43 = (on) => {
+  document.documentElement.classList.toggle('ratio43', !!on);
+  storageSet('mu-ratio43', on ? '1' : '0');
+  const btn = document.getElementById('ratio43btn');
+  if (btn) btn.textContent = on ? '4:3 (PC)' : '16:9 (Rộng)';
+};
+document.getElementById('ratio43btn').addEventListener('click', () => {
+  window.muSetRatio43(!document.documentElement.classList.contains('ratio43'));
+});
+if (!isTouchClient() && storageGet('mu-ratio43') !== '0') window.muSetRatio43(true);
 document.getElementById('fullscreen').addEventListener('click', () => window.muSetFullscreen(true));
 document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement && navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock();
@@ -310,40 +328,41 @@ const GATEWAY = (LOCAL_PAGE && new URLSearchParams(location.search).get('gw'))
 // (WebPage::Size); "Automática" usa la de la página (índice 8 = 1440, más alto
 // que cualquier página común).
 const OPTIONS = [
-  { title: 'Pantalla' },
-  { label: 'Resolución', section: 'Window', key: 'Resolution', def: 8, touchLow: 1, choices: [
-    [8, 'Automática (la de la página)'], [0, '480 de alto'], [1, '600 de alto'], [4, '720 de alto'],
-    [2, '768 de alto'], [6, '900 de alto'], [7, '1080 de alto']] },
-  { label: 'Pantalla completa al entrar', local: 'mu-fullscreen', def: 0, check: true },
-  { label: 'Límite de FPS', section: 'Window', key: 'FpsLimit', def: 60, touchLow: 30, choices: [
-    [30, '30'], [60, '60'], [120, '120'], [144, '144'], [0, 'Sin límite']] },
-  { title: 'Gráficos' },
-  { label: 'Calidad de texturas', section: 'Window', key: 'TextureQuality', def: 0, choices: [
-    [0, 'Original'], [1, 'Mipmaps'], [2, 'Mipmaps + bicúbico']] },
-  { label: 'Texturas HD', section: 'Window', key: 'HDTextures', def: 0, check: true },
-  { label: 'Antialiasing', section: 'Window', key: 'Antialiasing', def: 0, choices: [
-    [0, 'No'], [1, 'FXAA'], [2, 'MSAA 4x'], [3, 'MSAA 4x + FXAA']] },
-  { label: 'Sombras', section: 'Window', key: 'Shadows', def: 0, choices: [
-    [0, 'No'], [1, '1'], [2, '2']] },
-  { label: 'Luces dinámicas', section: 'Window', key: 'DynamicLights', def: 1, touchLow: 0, choices: [
-    [0, 'No'], [1, 'Normales'], [2, 'Altas']] },
-  { label: 'Brillo (bloom)', section: 'Window', key: 'Bloom', def: 1, touch: 0, choices: [
-    [0, 'No'], [1, 'Normal'], [2, 'Alto']] },
-  { label: 'Distancia de dibujado', section: 'Window', key: 'DrawDistance', def: 0, choices: [
-    [0, 'Normal'], [1, 'x1.5'], [2, 'x2'], [3, 'x3']] },
-  { label: 'Agua mejorada', section: 'Window', key: 'WorldWater', def: 1, touchLow: 0, check: true },
-  { label: 'Efecto bajo el agua (Atlans)', section: 'Window', key: 'Underwater', def: 2, touch: 1, touchLow: 0, choices: [
-    [0, 'No'], [1, 'Sin ondulación'], [2, 'Completo']] },
-  { label: 'Niebla de profundidad', section: 'Window', key: 'DepthFog', def: 0, check: true },
-  { title: 'Controles' },
-  { label: 'Controles', section: 'Input', key: 'ControlMode', def: 0, choices: [
-    [0, 'Automático'], [1, 'Clásico (mouse y teclado)'], [2, 'Joystick + mouse y teclado'],
-    [3, 'Táctil + joystick']] },
-  { title: 'Cuenta' },
-  { label: 'Usuario', section: 'User', key: 'Username', text: true, max: 10 },
-  { title: 'Sonido' },
-  { label: 'Sonido', section: 'Sound', key: 'EnableSound', def: 1, check: true },
-  { label: 'Música', section: 'Sound', key: 'EnableMusic', def: 1, check: true },
+  { title: 'Màn hình' },
+  { label: 'Độ phân giải', section: 'Window', key: 'Resolution', def: 8, touchLow: 1, choices: [
+    [8, 'Tự động (theo cửa sổ web)'], [0, 'Cao 480px'], [1, 'Cao 600px'], [4, 'Cao 720px'],
+    [2, 'Cao 768px'], [6, 'Cao 900px'], [7, 'Cao 1080px']] },
+  { label: 'Tự động toàn màn hình khi vào game', local: 'mu-fullscreen', def: 0, check: true },
+  { label: 'Khung hình cổ điển 4:3 (giống PC)', local: 'mu-ratio43', def: 1, check: true },
+  { label: 'Giới hạn FPS', section: 'Window', key: 'FpsLimit', def: 60, touchLow: 30, choices: [
+    [30, '30'], [60, '60'], [120, '120'], [144, '144'], [0, 'Không giới hạn']] },
+  { title: 'Đồ họa' },
+  { label: 'Chất lượng vân bề mặt (Texture)', section: 'Window', key: 'TextureQuality', def: 0, choices: [
+    [0, 'Gốc'], [1, 'Mipmaps'], [2, 'Mipmaps + làm nét']] },
+  { label: 'Đồ họa HD', section: 'Window', key: 'HDTextures', def: 0, check: true },
+  { label: 'Khử răng cưa', section: 'Window', key: 'Khử răng cưa', def: 0, choices: [
+    [0, 'Tắt'], [1, 'FXAA'], [2, 'MSAA 4x'], [3, 'MSAA 4x + FXAA']] },
+  { label: 'Đổ bóng', section: 'Window', key: 'Shadows', def: 0, choices: [
+    [0, 'Tắt'], [1, '1'], [2, '2']] },
+  { label: 'Ánh sáng động', section: 'Window', key: 'DynamicLights', def: 0, touchLow: 0, choices: [
+    [0, 'Tắt'], [1, 'Bình thường'], [2, 'Cao']] },
+  { label: 'Hiệu ứng phát sáng (Bloom)', section: 'Window', key: 'Bloom', def: 0, touch: 0, choices: [
+    [0, 'Tắt'], [1, 'Thường'], [2, 'Cao']] },
+  { label: 'Tầm nhìn xa', section: 'Window', key: 'DrawDistance', def: 0, choices: [
+    [0, 'Thường'], [1, 'x1.5'], [2, 'x2'], [3, 'x3']] },
+  { label: 'Hiệu ứng nước 3D', section: 'Window', key: 'WorldWater', def: 0, touchLow: 0, check: true },
+  { label: 'Hiệu ứng dưới nước (Atlans)', section: 'Window', key: 'Underwater', def: 0, touch: 0, touchLow: 0, choices: [
+    [0, 'Tắt'], [1, 'Không gợn sóng'], [2, 'Đầy đủ']] },
+  { label: 'Sương mù chiều sâu', section: 'Window', key: 'DepthFog', def: 0, check: true },
+  { title: 'Điều khiển' },
+  { label: 'Điều khiển', section: 'Input', key: 'ControlMode', def: 0, choices: [
+    [0, 'Tự động'], [1, 'Cổ điển (chuột & bàn phím)'], [2, 'Tay cầm + chuột & bàn phím'],
+    [3, 'Cảm ứng + cần điều khiển']] },
+  { title: 'Tài khoản' },
+  { label: 'Tên đăng nhập', section: 'User', key: 'Username', text: true, max: 10 },
+  { title: 'Âm thanh' },
+  { label: 'Âm thanh', section: 'Sound', key: 'EnableSound', def: 1, check: true },
+  { label: 'Nhạc nền', section: 'Sound', key: 'EnableMusic', def: 1, check: true },
 ];
 
 // INI mínimo: conserva líneas, comentarios y claves que el menú no conoce.
@@ -484,7 +503,7 @@ var Module = {
   print: (t) => console.log(t),
   printErr: (t) => console.warn(t),
   // Error fatal (sin memoria, fallo del wasm): que no quede la página negra.
-  onAbort: (what) => showFatal('El juego se detuvo por un error' + (what ? ': ' + what : '') + '. Recargá la página para volver a entrar.'),
+  onAbort: (what) => showFatal('Trò chơi đã dừng do lỗi' + (what ? ': ' + what : '') + '. Hãy tải lại trang để vào lại.'),
   setStatus: (t) => setNote(t),
   preRun: [function (M) {
     const FS = M.FS, ENV = M.ENV, IDBFS = M.IDBFS;
@@ -644,12 +663,12 @@ var Module = {
           const worker = (list) => async () => {
             while (list.length) { await M.muFetch(list.shift()); ++bootDone; showProgress(); }
           };
-          setNote('Cargando datos…');
+          setNote('Đang tải dữ liệu game…');
           await Promise.all(Array.from({ length: 8 }, worker(eager)));
           removeRunDependency('mu-files');
           // Lo del login sigue de fondo, aunque el jugador ya haya entrado.
           await Promise.all(Array.from({ length: 4 }, worker(boot)));
-          if (!M.muStarted) setNote('Listo');
+          if (!M.muStarted) setNote('Sẵn sàng');
           // Después, todo lo demás a la caché, de a dos: primero lo que se ve
           // (mapas, monstruos, efectos), la música al final.  Las HD sólo si
           // están activadas.
@@ -660,7 +679,7 @@ var Module = {
             .sort((a, b) => rank(a) - rank(b)).filter((p) => rank(p) < 4);
           runQueue(rest, 2, warm);
         })
-        .catch((e) => setNote('No se pudo cargar la lista de archivos (' + e.message + '). Recargá la página.'));
+        .catch((e) => setNote('Không thể tải danh sách tệp game (' + e.message + '). Hãy tải lại trang.'));
     });
 
     // El cliente escribe Config.ini en la raíz (al cambiar una opción): cada
@@ -685,15 +704,15 @@ var Module = {
     const noGpu = 'Este navegador o dispositivo no tiene WebGPU, que el juego necesita para dibujar. '
                 + 'Hace falta Chrome o Edge actualizados; en celular, Android 12 o más nuevo.';
     if (!navigator.gpu) { setNote(blockedNote = noGpu); return; }
-    if (!crossOriginIsolated) { setNote('La página no quedó aislada (faltan cabeceras del sitio): el juego no puede arrancar.'); return; }
+    if (!crossOriginIsolated) { setNote('Thiếu tiêu đề bảo mật COOP/COEP của máy chủ nên game không thể khởi chạy.'); return; }
     // El navegador puede tener WebGPU y no darle placa a este dispositivo
     // (GPU vieja o bloqueada): sin esto el juego arrancaba y fallaba con un
     // cartel de OpenGL que no tenía nada que ver.
     navigator.gpu.requestAdapter().catch(() => null).then((adapter) => {
       if (!adapter) { setNote(blockedNote = noGpu); return; }
       play.disabled = false;
-      if (bootDone < bootTotal) setNote('Bajando datos de fondo; ya podés jugar');
-      else setNote(isLowEndTouch() ? 'Listo (gráficos al mínimo para este teléfono; se cambian arriba)' : 'Listo');
+      if (bootDone < bootTotal) setNote('Đang tải ngầm dữ liệu; bạn đã có thể vào game ngay');
+      else setNote(isLowEndTouch() ? 'Sẵn sàng (đã tối ưu đồ họa cho điện thoại; có thể chỉnh ở trên)' : 'Sẵn sàng');
     });
   },
 };
@@ -849,7 +868,7 @@ function startTouchControls() {
       document.body.classList.remove('socializing', 'baropen');
       if (button.dataset.tap) { tapKey(button.dataset.tap); return; }
       command = button.dataset.command;
-      toast('Parate al lado del jugador y tocalo.');
+      toast('Hãy đứng cạnh người chơi đó rồi chạm vào họ.');
       clearTimeout(commandTimer); commandTimer = setTimeout(cancelCommand, 15000);
     });
   }
@@ -951,8 +970,8 @@ function startTouchControls() {
       grid.appendChild(button);
     });
     hint.textContent = grid.childElementCount
-      ? 'Tocá un skill para elegirlo.  Después, tocá un círculo del anillo si querés dejarlo ahí.'
-      : 'Este personaje todavía no tiene skills.';
+      ? 'Chạm vào kỹ năng để chọn. Sau đó chạm vào ô tròn trên vòng để gắn phím tắt.'
+      : 'Nhân vật này chưa có kỹ năng nào.';
   }
   ringButtons.forEach((button, i) => {
     hold(button, () => {
@@ -1083,7 +1102,7 @@ document.getElementById('play').addEventListener('click', () => {
   const failed = (e) => {
     if (!e || e === 'unwind' || e.name === 'ExitStatus') return;
     console.error(e);
-    showFatal('El juego se detuvo por un error: ' + (e.message || e) + '. Recargá la página para volver a entrar.');
+    showFatal('Trò chơi đã dừng do lỗi: ' + (e.message || e) + '. Hãy tải lại trang để vào lại.');
   };
   try {
     const run = M.callMain(M.arguments);
@@ -1101,7 +1120,7 @@ document.getElementById('play').addEventListener('click', () => {
   const jspi = ('Suspending' in WebAssembly) && !new URLSearchParams(location.search).has('asyncify');
   script.src = (jspi ? 'main.js' : 'main-asyncify.js') + BUILD_QUERY;
   script.async = true;
-  script.onerror = () => setNote('No se pudo bajar el juego. Recargá la página.');
+  script.onerror = () => setNote('Không thể tải game. Hãy tải lại trang.');
   document.body.appendChild(script);
 }
 </script>
