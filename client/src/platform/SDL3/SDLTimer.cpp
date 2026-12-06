@@ -48,6 +48,10 @@ public:
             // SDL usa waitable timer; su fallback trunca a ms. Un mínimo de
             // 1 ms evita repetir esperas de cero si ese timer no está disponible.
             SDL_DelayNS(nanoseconds < 1000000 ? 1000000 : nanoseconds);
+#elif defined(__APPLE__)
+            timespec remaining{static_cast<time_t>(nanoseconds / 1000000000),
+                               static_cast<long>(nanoseconds % 1000000000)};
+            while (nanosleep(&remaining, &remaining) == -1 && errno == EINTR) {}
 #else
             timespec remaining{static_cast<time_t>(nanoseconds / 1000000000),
                                static_cast<long>(nanoseconds % 1000000000)};
