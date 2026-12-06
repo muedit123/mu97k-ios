@@ -79,7 +79,13 @@ void PrepareCamera() {
         const bool full = CameraTopViewEnabled || gUserSettings.GetAntilag(ANTILAG_INTERFACE) || gWindow.IsWide();
         GL_BeginViewport(0, 0, width, full ? 480 : 432);
     } else if (SceneFlag == 4) {
+        const float savedFov = CameraFOV;
+        if (gWindow.IsWide() && gWindow.GetRealHeight() > 0 && (int)DAT_005616b0 < 0) {
+            const float aspect = (float)gWindow.GetRealWidth() / (float)gWindow.GetRealHeight();
+            CameraFOV = 2.0f * std::atan(0.552285f / aspect) * (180.0f / 3.14159265f);
+        }
         GL_BeginViewport(0, 0, 640, 480);
+        CameraFOV = savedFov;
     } else {
         GL_BeginViewport(0, 80, 640, 320);
     }

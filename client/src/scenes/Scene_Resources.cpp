@@ -18,7 +18,9 @@ std::vector<int> selectBackdropTextures;
 
 const char* SelectBackdropPath()
 {
-  return gWindow.IsWide() ? "Data\\Logo\\Wide\\" : "Data\\Logo\\";
+  // Always use the classic Logo05.bmd (Main_earth.ozj); in 16:9 Scene_CharSelect matches
+  // the 4:3 horizontal FOV so the original diorama fills the wide frame edge-to-edge.
+  return "Data\\Logo\\";
 }
 }
 
