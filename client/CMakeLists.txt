@@ -826,6 +826,7 @@ elseif(IOS)
         "-framework QuartzCore"
         "-framework UIKit"
         "-framework Foundation"
+        "-framework CoreFoundation"
         "-framework CoreGraphics"
         "-framework AudioToolbox"
         "-framework CoreAudio"
