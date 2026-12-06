@@ -149,6 +149,36 @@ public:
             if (code) { Fail(code); closing = true; }
             else if (FD_ISSET(Native(), &writes)) state = State::Connected;
         }
+#ifdef __EMSCRIPTEN__
+        // Emscripten SOCKFS returns at most ONE WebSocket frame per recv() call.
+        // Drain all queued frames on this tick (up to 64) so high-rate server packets
+        // (movement, skills, monsters) never accumulate a multi-second backlog!
+        for (int burst = 0; burst < 64 && state == State::Connected && !closing; ++burst) {
+            if (burst > 0) {
+                FD_ZERO(&reads);
+                FD_SET(Native(), &reads);
+                timeval tv{};
+                if (select(static_cast<int>(Native()) + 1, &reads, nullptr, nullptr, &tv) <= 0 ||
+                    !FD_ISSET(Native(), &reads)) {
+                    break;
+                }
+            } else if (!(ready > 0 && FD_ISSET(Native(), &reads))) {
+                break;
+            }
+            char byte;
+            const int available = static_cast<int>(recv(Native(), &byte, 1, MSG_PEEK));
+            if (available > 0 && (mask & 1)) {
+                sink(1, 0);
+                if (generation != stamp) return;
+            } else if (available == 0) {
+                closing = true;
+                break;
+            } else {
+                if (available < 0 && Error() != SocketWouldBlock) { Fail(Error()); closing = true; }
+                break;
+            }
+        }
+#else
         if (state == State::Connected && ready > 0 && FD_ISSET(Native(), &reads)) {
             char byte;
             const int available = static_cast<int>(recv(Native(), &byte, 1, MSG_PEEK));
@@ -157,6 +187,7 @@ public:
             else if (available < 0 && Error() != SocketWouldBlock) { Fail(Error()); closing = true; }
             if (generation != stamp) return;
         }
+#endif
         // Orden del dispatcher original: READ, WRITE y CLOSE. No agrupar eventos:
         // READ puede abrir otro socket durante un redirect o reentrar en OpenWorld.
         if (!closing && state == State::Connected && ready > 0 && FD_ISSET(Native(), &writes) && writeWanted && (mask & 2)) {

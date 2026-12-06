@@ -1088,6 +1088,21 @@ document.getElementById('play').addEventListener('click', () => {
   } else if (storageGet('mu-fullscreen') === '1') window.muSetFullscreen(true);
   document.body.classList.remove('menu');
   document.getElementById('canvas').focus();
+  // Keep a silent AudioContext alive so Chrome/Edge does not throttle background tabs
+  // to 1 FPS when running 2 game tabs in the same browser window.
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC && !window._muKeepAliveAudio) {
+      const ctx = new AC();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      gain.gain.value = 0.00001;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      window._muKeepAliveAudio = ctx;
+    }
+  } catch (e) {}
   M.muStarted = true;
   // "Salir del juego": se guarda lo pendiente (Config.ini, debug.log) y la
   // página vuelve al inicio del sitio, en vez de quedar en negro.
