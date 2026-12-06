@@ -55,6 +55,11 @@
 #include <SDL3/SDL_main.h>
 #endif
 #include "net/Ping.h"
+#ifdef __EMSCRIPTEN__
+#include "platform/Web/WebPage.h"
+#include <emscripten.h>
+#include <emscripten/console.h>
+#endif
 #include "game/core/FrameLimiter.h"
 #endif
 #include "net/HWID.h"
@@ -899,6 +904,10 @@ int main(int, char**)
             }
             // No hay mensajes pendientes: ejecutar frame
             Scene_Dispatch(gWindow.GetHdc());
+#ifdef __EMSCRIPTEN__
+            WebPage::Tick();
+            WebPage::WaitFrame();
+#endif
         }
     }
 
@@ -909,6 +918,9 @@ int main(int, char**)
     Platform::GetWindow().Shutdown();
     DbgLog_Finish();
     Platform::SessionLog::FinishAll();
+#ifdef __EMSCRIPTEN__
+    WebPage::Exited();
+#endif
 
 #ifdef _WIN32
     return (int)msg.wParam;

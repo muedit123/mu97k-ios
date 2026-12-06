@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "platform/Web/WebPage.h"
 #include "render/BufferedDraw.h"
 #include "platform/Text.h"
 #include <climits>
@@ -499,6 +500,14 @@ bool COptionsMenu::UpdateAntilagGroup()
 namespace {
 void ApplyScreen(bool windowMode, bool borderless, int resolution)
 {
+#ifdef __EMSCRIPTEN__
+    if (windowMode == WebPage::IsFullscreen()) WebPage::SetFullscreen(!windowMode);
+    gUserSettings.SetWindow(true, false, resolution);
+    DWORD webWidth, webHeight;
+    WebPage::Size(webWidth, webHeight);
+    gWindow.ChangeMode(gWindow.IsWindowMode(), false, webWidth, webHeight);
+    return;
+#endif
     DWORD width = gWindow.GetRealWidth(), height = gWindow.GetHeight();
     CUserSettings::GetResolutionSize(resolution, &width, &height);
     gWindow.ChangeMode(windowMode, borderless, width, height);
@@ -506,7 +515,11 @@ void ApplyScreen(bool windowMode, bool borderless, int resolution)
 }
 int CurrentResolution()
 {
+#ifdef __EMSCRIPTEN__
+    return gUserSettings.GetResolution();
+#else
     return CUserSettings::FindResolution(gWindow.GetRealWidth(), gWindow.GetHeight());
+#endif
 }
 }
 
@@ -580,7 +593,7 @@ bool COptionsMenu::UpdateAdvanced()
     return true;
 }
 
-#ifdef MU_RENDER_WEBGPU
+#if defined(MU_RENDER_WEBGPU) && !defined(__EMSCRIPTEN__)
 namespace {
 // Siguiente backend disponible en la dirección `step` (+1/-1); -1 si no hay.
 int NextRenderBackend(int from, int step)
@@ -600,7 +613,7 @@ void COptionsMenu::RenderGraphics()
     int row = 0;
     char text[96];
     RenderButton((float)RowY(row++), gClientText.Get(ClientTextId::OptionsGraphics), true);
-#ifdef MU_RENDER_WEBGPU
+#if defined(MU_RENDER_WEBGPU) && !defined(__EMSCRIPTEN__)
     // Backend de render (OpenGL o WebGPU sobre D3D12/D3D11/Vulkan).
     const auto backend = gUserSettings.GetRenderBackend();
     Platform::TextFormatSecure(text, gClientText.Get(ClientTextId::RenderBackend), CUserSettings::RenderBackendName(backend));
@@ -684,7 +697,7 @@ bool COptionsMenu::UpdateGraphics()
 {
     int row = 1;
     bool clicked;
-#ifdef MU_RENDER_WEBGPU
+#if defined(MU_RENDER_WEBGPU) && !defined(__EMSCRIPTEN__)
     const int backend = static_cast<int>(gUserSettings.GetRenderBackend());
     const int backendStep = UpdateSelector(RowY(row++), NextRenderBackend(backend, -1) >= 0, NextRenderBackend(backend, 1) >= 0);
     if (backendStep != INT_MIN) {

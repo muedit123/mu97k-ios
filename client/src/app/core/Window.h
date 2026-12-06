@@ -71,6 +71,8 @@ public:
     // Píxeles de la ventana a la izquierda del área de interfaz (0 en 4:3).
     int       GetUiOffsetX()   const { return m_UiOffsetX; }
     bool      IsWide()         const { return m_UiWidth != m_Width; }
+    bool      HasTouchHud()    const { return m_TouchHud; }
+    void      SetTouchHud(bool on)   { m_TouchHud = on; }
 
     // DESVIACION (Fase 4, pantalla ancha): rectángulo de un viewport 3D dado en
     // la grilla 640x480, en píxeles reales.  Lo que toca el borde izquierdo
@@ -106,6 +108,7 @@ private:
     // Default del DLL: en ventana y con bordes. Lo pisa Config.ini [Window].
     bool m_WindowMode = true;
     bool m_Borderless = false;
+    bool m_TouchHud = false;
 
 };
 

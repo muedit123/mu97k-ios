@@ -22,6 +22,10 @@ if(IOS AND TARGET miniaudio)
     target_compile_options(miniaudio PRIVATE -x objective-c)
     target_compile_definitions(miniaudio PUBLIC MA_NO_RUNTIME_LINKING)
 endif()
+if(EMSCRIPTEN AND TARGET miniaudio)
+    # Browser: run audio in an AudioWorklet (128-sample blocks) off the game thread.
+    target_compile_definitions(miniaudio PUBLIC MA_ENABLE_AUDIO_WORKLETS)
+endif()
 # SDL enlaza la biblioteca miniaudio; Win32 conserva la implementación de CSound.
 set(MU_MINIAUDIO_INCLUDE_DIR "${mu_miniaudio_SOURCE_DIR}")
 

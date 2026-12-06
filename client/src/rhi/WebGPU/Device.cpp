@@ -146,6 +146,13 @@ bool CreateSurface(const Surface& source) {
     WGPUSurfaceDescriptor descriptor = WGPU_SURFACE_DESCRIPTOR_INIT;
     descriptor.nextInChain = &hwnd.chain;
     g.surface = wgpuInstanceCreateSurface(g.instance, &descriptor);
+#elif defined(__EMSCRIPTEN__)
+    (void)source;
+    WGPUEmscriptenSurfaceSourceCanvasHTMLSelector canvas = WGPU_EMSCRIPTEN_SURFACE_SOURCE_CANVAS_HTML_SELECTOR_INIT;
+    canvas.selector = WGPUStringView{"#canvas", WGPU_STRLEN};
+    WGPUSurfaceDescriptor descriptor = WGPU_SURFACE_DESCRIPTOR_INIT;
+    descriptor.nextInChain = &canvas.chain;
+    g.surface = wgpuInstanceCreateSurface(g.instance, &descriptor);
 #elif defined(__ANDROID__)
     SDL_Window* window = static_cast<SDL_Window*>(source.window);
     if (!window) return false;
@@ -243,11 +250,15 @@ bool RequestDevice(bool validation) {
 #ifndef NDEBUG
     validation = true;
 #endif
+#ifndef __EMSCRIPTEN__
     static const char* const skip[] = { "skip_validation" };
     WGPUDawnTogglesDescriptor toggles = WGPU_DAWN_TOGGLES_DESCRIPTOR_INIT;
     toggles.enabledToggleCount = 1;
     toggles.enabledToggles = skip;
     if (!validation) descriptor.nextInChain = &toggles.chain;
+#else
+    validation = true;
+#endif
     DbgLogPublic(validation ? "WebGPU: validación de Dawn activa" : "WebGPU: validación de Dawn desactivada");
     DeviceResult result;
     WGPURequestDeviceCallbackInfo callback = WGPU_REQUEST_DEVICE_CALLBACK_INFO_INIT;
@@ -371,7 +382,9 @@ bool BeginFrame() {
 
 void Present() {
     if (!g.frameView) return;
+#ifndef __EMSCRIPTEN__
     wgpuSurfacePresent(g.surface);
+#endif
     DropFrame();
     wgpuInstanceProcessEvents(g.instance);
 }

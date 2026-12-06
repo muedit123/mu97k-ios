@@ -1,4 +1,5 @@
 #include "platform/SDL3/SDLFont.h"
+#include "platform/Web/WebFiles.h"
 #include "platform/SessionLog.h"
 #include <ft2build.h>
 #include FT_FREETYPE_H
@@ -212,6 +213,7 @@ bool SDLFont::Open(std::unique_ptr<Impl> next, const char* path, int height, std
     if (FT_Property_Set(next->library, "truetype", "interpreter-version", &interpreter)) {
         error = "No se pudo seleccionar el intérprete TrueType"; return false;
     }
+    if (path) WebFiles::Ensure(path);
     const FT_Error opened = path
         ? FT_New_Face(next->library, path, FT_Long(faceIndex), &next->face)
         : FT_New_Memory_Face(next->library, next->bytes.data(), FT_Long(next->bytes.size()), FT_Long(faceIndex), &next->face);
@@ -561,6 +563,7 @@ const InstalledFontTable& InstalledFonts()
             // se sigue leyendo como antes.
             const auto extension = LowerFamily(std::filesystem::path(path).extension().string());
             const bool isCollection = extension == ".ttc" || extension == ".otc";
+            if (isCollection) WebFiles::Ensure(path);
             std::vector<uint8_t> bytes;
             if (!isCollection && (bytes = ReadFont(path)).empty()) continue;
             long faces = 1;

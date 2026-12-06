@@ -1,0 +1,62 @@
+name: Web Client (WASM + WebGPU)
+
+on:
+  push:
+    branches: [ "main", "master" ]
+    paths:
+      - 'client/**'
+      - '.github/workflows/web-client.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-client-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-web:
+    name: Build WebAssembly (JSPI + ASYNCIFY)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: Setup Emscripten (emsdk)
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+
+      - name: Configure & Build JSPI (Chrome / Edge)
+        working-directory: client
+        run: |
+          emcmake cmake --preset web-release
+          cmake --build --preset web-release --target mu97k --parallel 4
+
+      - name: Configure & Build ASYNCIFY (Firefox / Safari fallback)
+        working-directory: client
+        run: |
+          emcmake cmake --preset web-release-asyncify
+          cmake --build --preset web-release-asyncify --target mu97k --parallel 4
+
+      - name: Stage Web Client Bundle
+        run: |
+          mkdir -p dist-web/touch
+          cp client/bin/Web/main.html dist-web/
+          cp client/bin/Web/main.js dist-web/
+          cp client/bin/Web/main.wasm dist-web/
+          cp client/bin/Web/main-asyncify.js dist-web/
+          cp client/bin/Web/main-asyncify.wasm dist-web/
+          cp client/src/platform/Web/touch/*.png dist-web/touch/
+          ls -lh dist-web/
+
+      - name: Upload Web Client Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mu97k-web-client
+          path: dist-web/
+          if-no-files-found: error

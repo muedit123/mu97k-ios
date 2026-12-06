@@ -22,7 +22,10 @@ uint32_t CFrameLimiter::Advance(const StartTime& start)
 uint32_t CFrameLimiter::Wait(const StartTime& start)
 {
     // DESVIACION: desacoplado usa FpsLimit/VSync; el modo ligado conserva 40 ms.
-    const double minimum = !m_RenderDecoupled ? 40.0 : (m_FpsLimit ? 1000.0 / m_FpsLimit : 0.0);
+    double minimum = !m_RenderDecoupled ? 40.0 : (m_FpsLimit ? 1000.0 / m_FpsLimit : 0.0);
+#ifdef __EMSCRIPTEN__
+    minimum = 0.0;
+#endif
     const double elapsed = Platform::GetTimer().Wait(start, minimum) + m_FractionMilliseconds;
     const uint32_t milliseconds = (uint32_t)elapsed;
     m_FractionMilliseconds = elapsed - milliseconds;

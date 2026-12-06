@@ -170,7 +170,7 @@ public:
         return true;
     }
     static bool SetGLAttributes(int samples, int depthBits = 24, bool fallback565 = false) {
-#if defined(__ANDROID__) || defined(__APPLE__)
+#if defined(__ANDROID__) || defined(__APPLE__) || defined(__EMSCRIPTEN__)
         const bool context = SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3) &&
             SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0) &&
             SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES) &&
@@ -256,7 +256,11 @@ public:
     bool IsCreated() const override { return window != nullptr; }
     void ChangeMode(const WindowSettings& settings) override {
         if (!window) return;
-#if defined(__ANDROID__) || defined(__APPLE__)
+#ifdef __EMSCRIPTEN__
+        SDL_SetWindowSize(window, settings.width, settings.height);
+        SDL_SyncWindow(window);
+        return;
+#elif defined(__ANDROID__) || defined(__APPLE__)
         (void)settings;
         SDL_SetWindowFullscreen(window, true);
         SDL_SyncWindow(window);

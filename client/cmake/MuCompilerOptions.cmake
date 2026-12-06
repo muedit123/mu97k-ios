@@ -3,6 +3,12 @@ set(CMAKE_CONFIGURATION_TYPES Debug Release CACHE STRING "" FORCE)
 
 # Conservar los flags inicializados por el toolchain (especialmente -m32).
 # El ejecutable Linux sigue en integración; sus presets públicos son platform-only.
+if(EMSCRIPTEN)
+    # -msse2 + -msimd128: SSE intrinsics translate to WebAssembly SIMD.
+    # -fno-strict-aliasing -fwrapv: preserve Ghidra-decompiled float/int type-punning.
+    set(MU_COMMON_COMPILE_OPTIONS -fsigned-char -fno-strict-aliasing -fwrapv -msimd128 -msse2 -pthread -Wno-c++11-narrowing)
+    return()
+endif()
 if(NOT MSVC)
     # Ghidra-decompiled C++ extensively type-puns float/int/DWORD (Ff/Fi) and relies on
     # MSVC's 2's-complement wraparound; without -fno-strict-aliasing -fwrapv, Clang -O3

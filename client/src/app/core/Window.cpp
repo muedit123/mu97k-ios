@@ -147,6 +147,9 @@ bool CWindow::Create(HINSTANCE hInst, WNDPROC wndProc)
     // DESVIACION: backend de render elegido en Config.ini ([Window] RenderBackend).
     RenderBackend::active = gUserSettings.GetRenderBackend() == RenderBackendPreference::OpenGL
         ? RenderBackend::Kind::OpenGL : RenderBackend::Kind::WebGPU;
+#ifdef __EMSCRIPTEN__
+    RenderBackend::active = RenderBackend::Kind::WebGPU;
+#endif
 #endif
     if (!Platform::GetWindow().Create({m_Width, m_Height, m_WindowMode, m_Borderless, !RenderBackend::IsWebGPU(), Gfx::Multisample()}))
         return false;

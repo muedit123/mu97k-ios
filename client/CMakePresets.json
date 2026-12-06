@@ -200,6 +200,35 @@
         "VCPKG_MANIFEST_FEATURES": "webgpu",
         "VCPKG_TARGET_TRIPLET": "arm64-ios"
       }
+    },
+    {
+      "name": "web-release",
+      "description": "WebAssembly client with JSPI (Chrome, Edge): Emscripten (wasm32), SDL3 and WebGPU (emdawnwebgpu). Requires EMSDK.",
+      "binaryDir": "${sourceDir}/build/web-release",
+      "generator": "Ninja",
+      "toolchainFile": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MU_PLATFORM_BACKEND": "SDL3",
+        "MU_RENDER_WEBGPU": "ON",
+        "CMAKE_C_FLAGS": "-pthread -msimd128 -msse2",
+        "CMAKE_CXX_FLAGS": "-pthread -msimd128 -msse2"
+      }
+    },
+    {
+      "name": "web-release-asyncify",
+      "description": "WebAssembly client with ASYNCIFY fallback for browsers without JSPI (Firefox/Safari). Outputs alongside web-release in bin/Web.",
+      "binaryDir": "${sourceDir}/build/web-release-asyncify",
+      "generator": "Ninja",
+      "toolchainFile": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MU_PLATFORM_BACKEND": "SDL3",
+        "MU_RENDER_WEBGPU": "ON",
+        "CMAKE_C_FLAGS": "-pthread -msimd128 -msse2",
+        "CMAKE_CXX_FLAGS": "-pthread -msimd128 -msse2",
+        "MU_WEB_ASYNC": "ASYNCIFY"
+      }
     }
   ],
   "buildPresets": [
@@ -271,6 +300,16 @@
     {
       "name": "ios-arm64-webgpu-release",
       "configurePreset": "ios-arm64-webgpu-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "web-release",
+      "configurePreset": "web-release",
+      "configuration": "Release"
+    },
+    {
+      "name": "web-release-asyncify",
+      "configurePreset": "web-release-asyncify",
       "configuration": "Release"
     }
   ]
