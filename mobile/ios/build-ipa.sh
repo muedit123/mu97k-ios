@@ -34,17 +34,17 @@ while [[ $# -gt 0 ]]; do
 done
 
 echo "=== [1/3] Configuring CMake preset: ios-arm64-gles-release ==="
-cmake -S "${CLIENT_DIR}" --preset ios-arm64-gles-release
+(cd "${CLIENT_DIR}" && cmake --preset ios-arm64-gles-release)
 
 echo "=== [2/3] Building mu97k for iOS arm64 (unsigned) ==="
-cmake --build --preset ios-arm64-gles-release --target mu97k -- \
+(cd "${CLIENT_DIR}" && cmake --build --preset ios-arm64-gles-release --target mu97k -- \
     -sdk iphoneos \
     ARCHS=arm64 \
     ONLY_ACTIVE_ARCH=NO \
     CODE_SIGNING_ALLOWED=NO \
     CODE_SIGNING_REQUIRED=NO \
     CODE_SIGN_IDENTITY="" \
-    DEVELOPMENT_TEAM=""
+    DEVELOPMENT_TEAM="")
 
 echo "=== [3/3] Packaging unsigned .ipa ==="
 APP_BUNDLE=""
